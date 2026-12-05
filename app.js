@@ -1,0 +1,447 @@
+(function () {
+  "use strict";
+  // ===== Configuration (modifiable) =====
+  var COMPANY = {
+    nom: "aVosTravauxDom - TOVA",
+    adresse1: "29 ZI des Mangles Acajou",
+    adresse2: "97232 Le Lamentin",
+    tel: "0596 106 608",
+    email: "avostravauxdom@gmail.com",
+    conseiller: "Adeline et Damien"
+  };
+
+  // Aucune TVA n'est appliquée ni affichée : un seul « Total » (HT/TTC non précisé).
+  var LINES = [
+    { id: "chantier", label: "Forfait mise en place de chantier", type: "fixe", pu: 650 },
+    { id: "chauffe", label: "Forfait dépose-repose chauffe-eau solaire", type: "toggle", pu: 350 },
+    { id: "charpente", label: "Création de charpente", type: "qty", unit: "m²", pu: 100 },
+    { id: "panne", label: "Changement de panne", type: "qty", unit: "ML", pu: 50 },
+    { id: "tole", label: "Fourniture et mise en place de tôle 75/100 ondulée", type: "qty", unit: "m²", pu: 159 },
+    { id: "chauve", label: "Protection anti-chauve-souris", type: "qty", unit: "ML", pu: 20 },
+    { id: "gouttiere", label: "Gouttière aluminium", type: "qty", unit: "ML", pu: 79 }
+  ];
+  var RECAP = ["Mise en place du chantier", "Fourniture", "Livraison", "Pose", "Nettoyage", "Évacuation", "Assurance multirisques", "Assurance décennale"];
+  var KEY = "devis-toiture-v1";
+  
+
+  var $ = function (id) { return document.getElementById(id); };
+  var eur = function (n) { return n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, " ") + " €"; };
+  var numFmt = function (n) { return n.toLocaleString("fr-FR", { maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, " "); };
+  var parse = function (s) { var v = parseFloat(String(s || "").replace(",", ".").replace(/\s/g, "")); return isNaN(v) || v < 0 ? 0 : v; };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var todayISO = function () { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  var frDate = function (iso) { if (!iso) return ""; var p = iso.split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso; };
+
+  var state = { nom: "", tel: "", adresse: "", email: "", date: todayISO(), ref: "", hidezero: true, qty: {}, chauffe: false, sig: "", sigClient: "", sigClientC: "", cheque: false, credit: false, mens: "", mensAmt: "" };
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved) Object.assign(state, saved); } catch (e) {}
+  var save = function () { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+  function toast(msg, ms) { var t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, ms || 3500); }
+
+  // ===== Calcul =====
+  function compute() {
+    return LINES.map(function (l) {
+      var q = l.type === "qty" ? parse(state.qty[l.id]) : (l.type === "toggle" ? (state.chauffe ? 1 : 0) : 1);
+      return { l: l, q: q, total: l.type === "qty" ? q * l.pu : (l.type === "toggle" ? (state.chauffe ? l.pu : 0) : l.pu) };
+    });
+  }
+
+  // ===== Construction de l'écran =====
+  function buildScreen() {
+    $("company-line").textContent = COMPANY.nom + " · " + COMPANY.tel;
+    var html = "";
+    LINES.forEach(function (l) {
+      var puTxt = l.type === "fixe" ? "Forfait" : (l.type === "toggle" ? "+ " + eur(l.pu) + " si activé" : eur(l.pu) + " / " + l.unit);
+      var ctrl;
+      if (l.type === "fixe") ctrl = '<span class="pu">Prix fixe</span>';
+      else if (l.type === "toggle") ctrl = '<label class="toggle"><input type="checkbox" id="q-chauffe" role="switch"><span class="sw"></span><span class="tl" id="tl-chauffe">Non</span></label>';
+      else ctrl = '<span class="qty"><input type="text" inputmode="decimal" autocomplete="off" id="q-' + l.id + '" placeholder="0" aria-label="Quantité ' + esc(l.label) + '"><span>' + l.unit + '</span></span>';
+      html += '<div class="line"><div><div class="name">' + esc(l.label) + '</div><div class="pu">' + puTxt + '</div></div>' +
+        '<div class="right">' + ctrl + '<div class="lt" id="lt-' + l.id + '">0,00 €</div></div></div>';
+    });
+    $("lines").innerHTML = html;
+    $("recap-screen").innerHTML = RECAP.map(function (r) { return "<li>" + esc(r) + "</li>"; }).join("");
+    $("s-recap").textContent = RECAP.join(" · ");
+    $("s-conseiller").textContent = COMPANY.conseiller;
+    $("s-company").innerHTML = "<b>" + esc(COMPANY.nom) + "</b><br>" + esc(COMPANY.adresse1) + ", " + esc(COMPANY.adresse2) + "<br>Tél. : " + esc(COMPANY.tel) + " · " + esc(COMPANY.email);
+  }
+
+  function fillInputs() {
+    $("f-nom").value = state.nom; $("f-tel").value = state.tel; $("f-adresse").value = state.adresse;
+    $("f-email").value = state.email; $("f-date").value = state.date; $("f-ref").value = state.ref;
+    $("f-hidezero").checked = !!state.hidezero;
+    $("q-chauffe").checked = !!state.chauffe;
+    $("f-cheque").checked = !!state.cheque; $("f-credit").checked = !!state.credit; $("f-mens").value = state.mens || ""; $("f-mens-amt").value = state.mensAmt || "";
+    LINES.forEach(function (l) { if (l.type === "qty") $("q-" + l.id).value = state.qty[l.id] || ""; });
+  }
+
+  // ===== Mise à jour =====
+  function render() {
+    var rows = compute(), total = 0;
+    rows.forEach(function (r) { total += r.total; $("lt-" + r.l.id).textContent = eur(r.total); });
+    $("tl-chauffe").textContent = state.chauffe ? "Oui" : "Non";
+    $("total-screen").textContent = eur(total);
+    $("total-sticky").textContent = eur(total);
+
+    // Feuille
+    $("s-nom").textContent = state.nom; $("s-tel").textContent = state.tel;
+    $("s-adresse").textContent = state.adresse; $("s-email").textContent = state.email;
+    $("s-date").textContent = "Date : " + frDate(state.date);
+    $("s-ref").textContent = state.ref ? "N° " + state.ref : "";
+    $("s2-ref").textContent = (state.nom ? "Client : " + state.nom + " · " : "") + "Devis du " + frDate(state.date) + (state.ref ? " · N° " + state.ref : "");
+    var body = "";
+    rows.forEach(function (r) {
+      var l = r.l;
+      if (state.hidezero && r.total === 0) return;
+      var qte = l.type === "fixe" ? "Forfait" : (l.type === "toggle" ? "Forfait" : numFmt(r.q) + " " + l.unit);
+      var pu = l.type === "qty" ? eur(l.pu) + " / " + l.unit : eur(l.pu);
+      body += '<tr><td class="l">' + esc(l.label) + "</td><td>" + esc(qte) + "</td><td>" + pu + "</td><td>" + eur(r.total) + "</td></tr>";
+    });
+    $("s-lines").innerHTML = body;
+    $("s-total").textContent = eur(total);
+    $("mens-wrap").style.display = state.credit ? "" : "none";
+    $("s-cb-cheque").classList.toggle("on", !!state.cheque);
+    $("s-cb-credit").classList.toggle("on", !!state.credit);
+    var showAmt = state.credit && !state.cheque, amtTxt = String(state.mensAmt || "").replace(/€/g, "").trim();
+    $("mens-amount-wrap").style.display = showAmt ? "" : "none";
+    $("s-mens-amt").style.display = showAmt ? "" : "none";
+    $("s-mens-amt").innerHTML = "Montant de la mensualité : " + (amtTxt ? esc(amtTxt) + " €" : '<span class="blank-line"></span> €');
+    $("s-mens").innerHTML = state.credit ? "— <b>" + esc(state.mens || "…") + "</b> mensualité(s)" : "";
+            [["s-sig-client", state.sigClientC]].forEach(function (p) { var img = $(p[0]); if (p[1]) { if (img.getAttribute("src") !== p[1]) img.src = p[1]; } else img.removeAttribute("src"); });
+    renderCGV();
+    fitCGV($("sheet2"));
+  }
+
+  // ===== CGV (petits caractères, même page) =====
+  var cgvList = [], formList = [];
+  function paragraphs(txt) {
+    return /\n\s*\n/.test(txt) ? txt.split(/\n\s*\n/).map(function (p) { return p.replace(/\s*\n\s*/g, " "); }) : txt.split(/\n+/);
+  }
+  function renderCGV() {
+    var txt = (window.CGV_TEXT || "").replace(/^CONDITIONS G[^\n]*\n+/i, "").trim();
+    var wrap = $("s-cgv-wrap"), bord = $("s-bordereau");
+    $("sheet2").style.display = txt ? "" : "none";
+    if (!txt) {
+      wrap.classList.add("empty"); bord.style.display = "none";
+      $("cgv-status").innerHTML = '<span class="warn"><b>Emplacement CGV vide.</b></span> Le texte n’est pas encore intégré : il se place dans <code>cgv.js</code> (constante <code>CGV_TEXT</code>).';
+      return;
+    }
+    wrap.classList.remove("empty");
+    // Le formulaire de rétractation (fourni dans cgv.txt) est affiché à part, détachable ; le pied de page "CGV ... Version" reste dans les CGV.
+    var paras = paragraphs(txt), cgvP = [], formP = [], inForm = false;
+    paras.forEach(function (p) {
+      if (/^FORMULAIRE DE R[ÉE]TRACTATION/i.test(p.trim())) inForm = true;
+      else if (inForm && /^CGV\s/.test(p.trim())) { inForm = false; }
+      (inForm ? formP : cgvP).push(p);
+    });
+    cgvList = cgvP; formList = formP;
+    var html = cgvP.map(function (p) {
+      var e = esc(p.trim());
+      e = e.replace(/^(\d+(?:\.\d+)?\.?\s+[^.:]{2,70}[.:])/, "<b>$1</b>");
+      return "<p>" + e + "</p>";
+    }).join("");
+    if ($("s-cgv").getAttribute("data-src") !== txt) {
+      $("s-cgv").innerHTML = html; $("s-cgv").setAttribute("data-src", txt);
+      if (formP.length) {
+        $("s-bord-body").innerHTML = formP.map(function (p, i) {
+          var e = esc(p.trim()).replace(/_{3,}/g, '<span class="blank"></span>').replace(/\s{2,}/g, " ");
+          if (i === 0) e = e.replace(/^(FORMULAIRE DE R[ÉE]TRACTATION)/i, "<b>$1</b>");
+          return "<p>" + e + "</p>";
+        }).join("");
+      }
+    }
+    bord.style.display = formP.length ? "" : "none";
+  }
+  function fitCGV(sheet) {
+    var body = sheet.querySelector(".s-cgv-body");
+    if (!body || sheet.querySelector(".s-cgv").classList.contains("empty")) return;
+    var lo = 3.2, hi = 10.5, best = lo, overflow = true;
+    var fits = function (s) { body.style.fontSize = s + "px"; return body.scrollWidth <= body.clientWidth + 1; };
+    for (var i = 0; i < 12; i++) { var mid = (lo + hi) / 2; if (fits(mid)) { best = mid; lo = mid; overflow = false; } else hi = mid; }
+    if (fits(best)) overflow = false; else { body.style.fontSize = "3.2px"; best = 3.2; }
+    best = Math.floor(best * 10) / 10; fits(best);
+    var pt = (best * 0.75).toFixed(1).replace(".", ",");
+    if (sheet.id === "sheet2") $("cgv-status").innerHTML = "CGV + formulaire de rétractation sur la page 2 du devis (corps ≈ " + pt + " pt)." + (best < 5.5 ? ' <span class="warn">Très petit : peu de place sur la page.</span>' : "");
+  }
+
+  // ===== Saisie =====
+  function bind(id, key) { $(id).addEventListener("input", function (e) { state[key] = e.target.value; save(); render(); }); }
+  function bindAll() {
+    bind("f-nom", "nom"); bind("f-tel", "tel"); bind("f-adresse", "adresse"); bind("f-email", "email"); bind("f-date", "date"); bind("f-ref", "ref");
+    $("f-hidezero").addEventListener("change", function (e) { state.hidezero = e.target.checked; save(); render(); });
+    bind("f-mens", "mens"); bind("f-mens-amt", "mensAmt");
+    $("f-cheque").addEventListener("change", function (e) { state.cheque = e.target.checked; save(); render(); });
+    $("f-credit").addEventListener("change", function (e) { state.credit = e.target.checked; save(); render(); });
+    $("q-chauffe").addEventListener("change", function (e) { state.chauffe = e.target.checked; save(); render(); });
+    LINES.forEach(function (l) { if (l.type === "qty") $("q-" + l.id).addEventListener("input", function (e) { state.qty[l.id] = e.target.value; save(); render(); }); });
+    $("b-reset").addEventListener("click", function () {
+      if (!confirm("Effacer ce devis et en commencer un nouveau ?")) return;
+      state = { nom: "", tel: "", adresse: "", email: "", date: todayISO(), ref: "", hidezero: true, qty: {}, chauffe: false, sig: "", sigClient: "", sigClientC: "", cheque: false, credit: false, mens: "", mensAmt: "" };
+      save(); fillInputs(); pads.forEach(function (p) { p.clear(true); }); render(); window.scrollTo(0, 0);
+    });
+    $("b-preview").addEventListener("click", openPreview);
+    $("b-closeprev").addEventListener("click", closePreview);
+    $("b-print").addEventListener("click", doPrint);
+    $("b-pdf").addEventListener("click", function () { withBusy($("b-pdf"), function () { return freshPdf().then(function (f) { download(f, f.name); showBanner("PDF téléchargé : " + f.name + ". C’est ce fichier (nom et heure ci-dessus) qu’il faut choisir pour l’envoyer."); }).catch(function (e) { console.error(e); toast("PDF indisponible : impression à la place (choisir « Enregistrer en PDF »)", 6000); window.print(); }); }); });
+    $("b-mail").addEventListener("click", function () { withBusy($("b-mail"), sendMail); });
+  }
+
+  // ===== Signatures (2 pads : agent + client) =====
+  var pads = [];
+  function makePad(canvasId, hintId, clearId, key) {
+    var cv = $(canvasId), ctx = cv.getContext("2d"), hint = $(hintId), drawing = false, last = null;
+    ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#111"; ctx.fillStyle = "#111";
+    if (state[key]) { var im = new Image(); im.onload = function () { ctx.drawImage(im, 0, 0, cv.width, cv.height); hint.style.display = "none"; }; im.src = state[key]; }
+    var pos = function (e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; };
+    var bbox = function () { var w = cv.width, h = cv.height, d = ctx.getImageData(0, 0, w, h).data, x0 = w, y0 = h, x1 = -1, y1 = -1; for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }; };
+    var crop = function () { var b = bbox(); if (!b) return ""; var pad = 8, c = document.createElement("canvas"); c.width = b.w + 2 * pad; c.height = b.h + 2 * pad; c.getContext("2d").drawImage(cv, b.x, b.y, b.w, b.h, pad, pad, b.w, b.h); return c.toDataURL("image/png"); };
+    cv.addEventListener("pointerdown", function (e) { e.preventDefault(); drawing = true; last = pos(e); try { cv.setPointerCapture(e.pointerId); } catch (x) {} hint.style.display = "none"; ctx.beginPath(); ctx.arc(last.x, last.y, 2, 0, 7); ctx.fill(); });
+    cv.addEventListener("pointermove", function (e) { if (!drawing) return; e.preventDefault(); var p = pos(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; });
+    var end = function () { if (!drawing) return; drawing = false; var cr = crop(); state[key] = cr ? cv.toDataURL("image/png") : ""; state[key + "C"] = cr; if (!cr) hint.style.display = ""; save(); render(); };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+    var pad = { clear: function (silent) { ctx.clearRect(0, 0, cv.width, cv.height); state[key] = ""; state[key + "C"] = ""; hint.style.display = ""; save(); if (!silent) render(); } };
+    $(clearId).addEventListener("click", function () { pad.clear(false); });
+    pads.push(pad);
+  }
+  function sigInit() { makePad("sig-client", "hint-client", "clear-client", "sigClient"); }
+
+  // ===== Aperçu / impression =====
+  function openPreview() {
+    var w = $("sheetWrap"); w.classList.add("preview");
+    var z = Math.min(1, (window.innerWidth - 16) / 794); w.style.zoom = z; w.scrollTop = 0; fitCGV($("sheet2"));
+  }
+  function closePreview() { var w = $("sheetWrap"); w.classList.remove("preview"); w.style.zoom = ""; }
+  function doPrint() { closePreview(); render(); setTimeout(function () { window.print(); }, 100); }
+  window.addEventListener("beforeprint", function () { render(); });
+
+  // ===== PDF =====
+  function fileName() {
+    var n = (state.nom || "Client").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "Client";
+    var d = new Date(), p = function (x) { return String(x).padStart(2, "0"); };
+    return "Devis-" + n + "-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + ".pdf";
+  }
+
+  // ===== PDF vectoriel (léger, texte net) =====
+  var NAVY = [31, 59, 99], ORANGE = [226, 105, 31], DARK = [20, 20, 20];
+  function san(s) { return String(s == null ? "" : s).replace(/\u2011/g, "-").replace(/[\u202f\u00a0]/g, " ").replace(/✕|✂/g, ""); }
+  function loadImg(src) { return new Promise(function (res) { if (!src) return res(null); var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { res(null); }; i.src = src; }); }
+  function toJpeg(img, maxW, q) {
+    if (!img) return null; var w = Math.min(img.naturalWidth, maxW), h = Math.round(img.naturalHeight * w / img.naturalWidth);
+    var c = document.createElement("canvas"); c.width = w; c.height = h; var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+    return { data: c.toDataURL("image/jpeg", q || 0.88), ratio: img.naturalWidth / img.naturalHeight };
+  }
+  function makePdf() {
+    render();
+    var rows = compute(), total = rows.reduce(function (s, r) { return s + r.total; }, 0);
+    return Promise.all([loadImg($("s-logo").src), loadImg($("s-sigimg-stamp").src), loadImg(state.sigClientC)]).then(function (im) {
+      var logo = toJpeg(im[0], 600, 0.9), stamp = toJpeg(im[1], 733, 0.85), sig = toJpeg(im[2], 700, 0.9);
+      var doc = new window.MiniPDF(); drawPdf(doc, rows, total, logo, stamp, sig); return doc.output();
+    });
+  }
+  var lastDoc = null;
+  function drawPdf(doc, rows, total, logo, stamp, sig) {
+    lastDoc = doc;
+    doc.addPage(); doc.addPage();
+    var L = 11, R = 199, W = R - L;
+    var dash = function (on) { if (doc.setLineDashPattern) doc.setLineDashPattern(on ? [0.8, 0.8] : [], 0); else if (doc.setLineDash) doc.setLineDash(on ? [0.8, 0.8] : [], 0); };
+    var T = function (s, x, y, o) { o = o || {}; doc.setFont("helvetica", o.bold ? "bold" : "normal"); doc.setFontSize(o.size || 10); doc.setTextColor.apply(doc, o.color || DARK); doc.text(san(s), x, y, { align: o.align || "left" }); };
+    var tw = function (s, size, bold) { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); return doc.getTextWidth(san(s)); };
+    var fillC = function (c) { doc.setFillColor.apply(doc, c); }, drawC = function (c) { doc.setDrawColor.apply(doc, c); };
+    // ---------- Page 1 ----------
+    doc.setPage(1);
+    if (logo) doc.addImage(logo.data, "JPEG", L, 9, 24 * logo.ratio, 24);
+    var cx = L + 24 * (logo ? logo.ratio : 1.7) + 5;
+    T(COMPANY.nom, cx, 15, { bold: true, size: 11, color: NAVY });
+    T(COMPANY.adresse1 + ", " + COMPANY.adresse2, cx, 20, { size: 9 });
+    T("Tél. : " + COMPANY.tel + " · " + COMPANY.email, cx, 24.5, { size: 9 });
+    T("DEVIS", R, 20, { bold: true, size: 26, color: NAVY, align: "right" });
+    if (state.ref) T("N° " + state.ref, R, 26, { size: 10, align: "right" });
+    T("Date : " + frDate(state.date), R, state.ref ? 31 : 27, { size: 10, align: "right" });
+    drawC(ORANGE); doc.setLineWidth(0.6); doc.line(L, 36.5, R, 36.5);
+    // client
+    drawC([170, 170, 170]); doc.setLineWidth(0.3); doc.roundedRect(L, 41, W, 23, 1, 1);
+    var cut = function (s, w, size) { var t = doc.splitTextToSize(san(s), w); doc.setFontSize(size); return t[0] || ""; };
+    T("Client :", L + 4, 47.5, { bold: true, size: 10.5 }); T(cut(state.nom, 70, 10.5), L + 4 + tw("Client : ", 10.5, true), 47.5, { size: 10.5 });
+    T("Téléphone :", 105, 47.5, { bold: true, size: 10.5 }); T(state.tel, 105 + tw("Téléphone : ", 10.5, true), 47.5, { size: 10.5 });
+    T("Adresse du chantier :", L + 4, 54, { bold: true, size: 10.5 }); T(cut(state.adresse, 125, 10.5), L + 4 + tw("Adresse du chantier : ", 10.5, true), 54, { size: 10.5 });
+    T("E-mail :", L + 4, 60.5, { bold: true, size: 10.5 }); T(cut(state.email, 85, 10.5), L + 4 + tw("E-mail : ", 10.5, true), 60.5, { size: 10.5 });
+    T("Conseiller :", 105, 60.5, { bold: true, size: 10.5 }); T(COMPANY.conseiller, 105 + tw("Conseiller : ", 10.5, true), 60.5, { size: 10.5 });
+    // tableau
+    var y = 70, cQ = L + 88 + 28 - 2.5, cP = L + 88 + 28 + 38 - 2.5, cT = R - 2.5;
+    fillC(NAVY); doc.rect(L, y, W, 8.5, "F");
+    T("Désignation", L + 2.5, y + 5.8, { bold: true, size: 10.5, color: [255, 255, 255] });
+    T("Qté", cQ, y + 5.8, { bold: true, size: 10.5, color: [255, 255, 255], align: "right" });
+    T("Prix unitaire", cP, y + 5.8, { bold: true, size: 10.5, color: [255, 255, 255], align: "right" });
+    T("Total", cT, y + 5.8, { bold: true, size: 10.5, color: [255, 255, 255], align: "right" });
+    y += 8.5; drawC([200, 200, 200]); doc.setLineWidth(0.2);
+    rows.forEach(function (r) {
+      var l = r.l; if (state.hidezero && r.total === 0) return;
+      var qte = l.type === "qty" ? numFmt(r.q) + " " + l.unit : "Forfait";
+      var pu = l.type === "qty" ? eur(l.pu) + " / " + l.unit : eur(l.pu);
+      T(l.label, L + 2.5, y + 6, { size: 10.5 }); T(qte, cQ, y + 6, { size: 10.5, align: "right" });
+      T(pu, cP, y + 6, { size: 10.5, align: "right" }); T(eur(r.total), cT, y + 6, { size: 10.5, align: "right" });
+      y += 9; doc.line(L, y, R, y);
+    });
+    // récap
+    y += 6; T("Récapitulatif des prestations incluses :", L, y, { bold: true, size: 9.5 });
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
+    doc.splitTextToSize(san(RECAP.join(" · ")), W).forEach(function (ln, i) { T(ln, L, y + 5 + i * 4.6, { size: 9.5 }); y += i ? 4.6 : 0; });
+    y += 12;
+    // règlement + total
+    var showAmt = state.credit && !state.cheque, amtTxt = String(state.mensAmt || "").replace(/€/g, "").trim();
+    var ph = 32; drawC(NAVY); doc.setLineWidth(0.4); doc.roundedRect(L, y, 74, ph, 1, 1);
+    T("Mode de règlement", L + 4, y + 7, { bold: true, size: 10.5, color: NAVY });
+    var cb = function (x, yy, on) { drawC(DARK); doc.setLineWidth(0.35); doc.rect(x, yy - 3.4, 4.2, 4.2); if (on) { doc.setLineWidth(0.6); doc.line(x + 0.7, yy - 2.7, x + 3.5, yy + 0.1); doc.line(x + 3.5, yy - 2.7, x + 0.7, yy + 0.1); } };
+    cb(L + 4, y + 14, state.cheque); T("Chèque", L + 10.5, y + 14, { size: 10.5 });
+    cb(L + 4, y + 20.5, state.credit); T("Crédit" + (state.credit ? " — " + (state.mens || "…") + " mensualité(s)" : ""), L + 10.5, y + 20.5, { size: 10.5 });
+    if (showAmt) {
+      var lbl = "Montant de la mensualité : "; T(lbl + (amtTxt ? amtTxt + " €" : ""), L + 4, y + 27.5, { bold: true, size: 9.5, color: NAVY });
+      if (!amtTxt) { var lx = L + 4 + tw(lbl, 9.5, true); drawC(NAVY); doc.setLineWidth(0.25); doc.line(lx, y + 27.8, lx + 22, y + 27.8); T("€", lx + 23, y + 27.5, { bold: true, size: 9.5, color: NAVY }); }
+    }
+    fillC([238, 242, 247]); doc.rect(R - 80, y, 80, ph, "F"); drawC(NAVY); doc.setLineWidth(0.5); doc.line(R - 80, y, R, y);
+    T("Total", R - 5, y + 10, { size: 11, align: "right", color: [50, 50, 50] });
+    T(eur(total), R - 5, y + 24, { bold: true, size: 22, color: NAVY, align: "right" });
+    // signatures
+    var sy = 289 - 50, bw = 92;
+    [[L, "Signature agent « À vos travaux »", stamp, true], [R - bw, "Signature client — « Bon pour accord »", sig, false]].forEach(function (b) {
+      drawC(NAVY); doc.setLineWidth(0.4); doc.roundedRect(b[0], sy, bw, 50, 1, 1);
+      T(b[1], b[0] + 4, sy + 6, { bold: true, size: 9.5, color: NAVY });
+      if (b[2]) {
+        var aw = bw - 8, ah = 50 - 9 - 14, w2 = ah * b[2].ratio, h2 = ah; if (b[3]) { h2 = 26; w2 = 26 * b[2].ratio; } if (w2 > aw) { w2 = aw; h2 = w2 / b[2].ratio; } else if (!b[3] && h2 * b[2].ratio > aw) { w2 = aw; h2 = w2 / b[2].ratio; }
+        doc.addImage(b[2].data, "JPEG", b[0] + (bw - w2) / 2, sy + 10 + (ah - h2) / 2, w2, h2);
+      }
+      drawC([120, 120, 120]); doc.setLineWidth(0.2); dash(true); doc.line(b[0] + 4, sy + 50 - 9, b[0] + bw - 4, sy + 50 - 9); dash(false);
+      T("Date :", b[0] + 4, sy + 50 - 4.5, { size: 10 });
+    });
+    // ---------- Page 2 ----------
+    doc.setPage(2);
+    if (logo) doc.addImage(logo.data, "JPEG", L, 9, 14 * logo.ratio, 14);
+    T("Conditions générales de vente", L + 14 * (logo ? logo.ratio : 1.7) + 5, 19, { bold: true, size: 15, color: NAVY });
+    T($("s2-ref").textContent, R, 19, { size: 9, align: "right" });
+    drawC(ORANGE); doc.setLineWidth(0.6); doc.line(L, 25, R, 25);
+    // bordereau (mesure puis dessin)
+    var BF = 7.2, BLH = 3.3, BW = W - 6, bwords = [];
+    var fparas = formList.map(function (p, i) { return tokenize(p.trim().replace(/_{3,}/g, "____________"), i === 0 ? /^FORMULAIRE DE R[ÉE]TRACTATION/i : null); });
+    var flines = fparas.map(function (ws) { return wrapWords(ws, BW, BF); });
+    var bh = 4 + flines.reduce(function (s, ls) { return s + ls.length * BLH + 1.4; }, 0);
+    var bBottom = 289, bTop = bBottom - bh, cutY = bTop - 4.5;
+    // CGV colonnes
+    var top = 29, bot = cutY - 3, H = bot - top, GAP = 5, CW = (W - 2 * GAP) / 3;
+    var cparas = cgvList.map(function (p) { return tokenize(p.trim(), /^\d+(?:\.\d+)?\.?\s+[^.:]{2,70}[.:]/); });
+    var best = null;
+    for (var fs = 9.5; fs >= 3.4; fs -= 0.1) {
+      var pl = placeCols(cparas, CW, fs, H); if (pl.cols <= 3) { best = { fs: fs, pl: pl }; break; }
+    }
+    if (!best) best = { fs: 3.4, pl: placeCols(cparas, CW, 3.4, H) };
+    best.pl.items.forEach(function (it) {
+      if (it.col > 2) return;
+      var x0 = L + it.col * (CW + GAP), x = x0, ws = it.words, gap;
+      var sp = best.fs * 0.3528 * 0.28;
+      if (it.justify && ws.length > 1) { var sum = ws.reduce(function (s, w) { return s + w.w * best.fs / 10; }, 0); gap = (CW - sum) / (ws.length - 1); if (gap > sp * 3) gap = sp; } else gap = sp;
+      ws.forEach(function (w) { T(w.t, x, top + it.y, { size: best.fs, bold: w.b }); x += w.w * best.fs / 10 + gap; });
+    });
+    // ligne de coupe + formulaire
+    drawC([70, 70, 70]); doc.setLineWidth(0.35); dash(true); doc.line(L, cutY, R, cutY); dash(false);
+    var lab = "8<  Détachez ce formulaire", lw = tw(lab, 7.5, true) + 4; fillC([255, 255, 255]); doc.rect(L + 6, cutY - 1.8, lw, 3.6, "F"); T(lab, L + 8, cutY + 1, { bold: true, size: 7.5, color: [50, 50, 50] });
+    drawC([130, 130, 130]); doc.setLineWidth(0.25); doc.rect(L, bTop, W, bh);
+    var yy = bTop + 4;
+    flines.forEach(function (ls) { ls.forEach(function (ln) { var x = L + 3; ln.words.forEach(function (w) { T(w.t, x, yy, { size: BF, bold: w.b }); x += w.w * BF / 10 + BF * 0.3528 * 0.28; }); yy += BLH; }); yy += 1.4; });
+    pdfInfo = { cgvFontPt: Math.round(best.fs * 10) / 10, cols: best.pl.cols };
+  }
+  var pdfInfo = {};
+  function tokenize(text, boldRe) {
+    var m = boldRe ? text.match(boldRe) : null, bold = m ? m[0] : "", rest = m ? text.slice(bold.length) : text, out = [];
+    san(bold).split(/\s+/).filter(Boolean).forEach(function (t) { out.push({ t: t, b: true }); });
+    san(rest).split(/\s+/).filter(Boolean).forEach(function (t) { out.push({ t: t, b: false }); });
+    return out;
+  }
+  var _wc = {}, _doc = null;
+  function wordW(w) { // largeur à 10 pt
+    var k = (w.b ? "b" : "n") + w.t; if (_wc[k] != null) return _wc[k];
+    lastDoc.setFont("helvetica", w.b ? "bold" : "normal"); lastDoc.setFontSize(10); return (_wc[k] = lastDoc.getTextWidth(w.t));
+  }
+  function wrapWords(ws, width, fs) {
+    var lines = [], cur = [], curW = 0, sp = fs * 0.3528 * 0.28;
+    ws.forEach(function (w) {
+      w.w = wordW(w); var ww = w.w * fs / 10;
+      if (cur.length && curW + sp + ww > width) { lines.push({ words: cur }); cur = []; curW = 0; }
+      curW += (cur.length ? sp : 0) + ww; cur.push(w);
+    });
+    if (cur.length) lines.push({ words: cur });
+    return lines;
+  }
+  function placeCols(paras, cw, fs, H) {
+    var lh = fs * 0.3528 * 1.22, pg = 0.7, col = 0, y = lh * 0.85, items = [];
+    paras.forEach(function (ws) {
+      var ls = wrapWords(ws, cw, fs);
+      ls.forEach(function (ln, i) {
+        if (y > H) { col++; y = lh * 0.85; }
+        items.push({ col: col, y: y, words: ln.words, justify: i < ls.length - 1 }); y += lh;
+      });
+      y += pg;
+    });
+    return { cols: col + 1, items: items };
+  }
+
+  function makePdfSafe() { return makePdf(); }
+  // PDF toujours régénéré à neuf à chaque clic, à partir des données actuelles (aucun cache) ; nom unique horodaté
+  function freshPdf() {
+    var name = fileName();
+    return makePdfSafe().then(function (blob) { return new File([blob], name, { type: "application/pdf" }); });
+  }
+  function download(blob, name) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }
+  function withBusy(btn, fn) {
+    var t = btn.textContent; btn.disabled = true; btn.textContent = "Patiente…";
+    new Promise(function (res) { res(fn()); }).catch(function (e) { console.error(e); toast("Erreur : " + (e && e.message || e), 6000); }).then(function () { btn.disabled = false; btn.textContent = t; });
+  }
+
+  // ===== E-mail =====
+  function showBanner(msg, actionLabel, action) {
+    $("mail-banner-text").textContent = msg;
+    var btn = $("mail-banner-action");
+    if (actionLabel) { btn.textContent = actionLabel; btn.onclick = action; btn.style.display = ""; } else { btn.style.display = "none"; btn.onclick = null; }
+    $("mail-banner").style.display = "flex";
+  }
+  // N'envoie JAMAIS la page, l'URL ou une impression : uniquement le fichier PDF du devis (2 pages)
+  function canShareFile(file) { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { return false; } }
+  function subjectLine() { return "Devis toiture" + (state.nom ? " – " + state.nom : "") + (state.ref ? " (" + state.ref + ")" : ""); }
+  function fallbackMail(file, emailOk, email) {
+    download(file, file.name);
+    showBanner("Le PDF a été téléchargé (" + file.name + "). Joignez-le à l’e-mail qui vient de s’ouvrir avant d’envoyer.");
+    var body = "Bonjour" + (state.nom ? " " + state.nom : "") + ",\n\nVeuillez trouver ci-joint votre devis de rénovation de toiture.\n\nCordialement,\n" + COMPANY.nom + "\nTél. " + COMPANY.tel + "\n" + COMPANY.email;
+    var href = "mailto:" + (emailOk ? email : "") + "?subject=" + encodeURIComponent(subjectLine()) + "&body=" + encodeURIComponent(body + "\n\n(Pièce jointe à ajouter : " + file.name + ")");
+    return new Promise(function (r) { setTimeout(function () { window.location.href = href; r(); }, 800); });
+  }
+  function shareFile(file, emailOk, email) {
+    // appel direct (sans attente) quand le PDF est déjà prêt : le geste de l'utilisateur est encore valide (iPhone)
+    return navigator.share({ files: [file], title: subjectLine() }).catch(function (e) {
+      if (e && e.name === "AbortError") return;
+      if (e && e.name === "NotAllowedError") {
+        showBanner("Le PDF est prêt. Touchez le bouton pour le partager (WhatsApp, Mail…).", "Partager le PDF", function () {
+          $("mail-banner").style.display = "none";
+          navigator.share({ files: [file], title: subjectLine() }).catch(function () { fallbackMail(file, emailOk, email); });
+        });
+        return;
+      }
+      return fallbackMail(file, emailOk, email);
+    });
+  }
+  function sendMail() {
+    var email = (state.email || "").trim(), emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+    if (!emailOk && !confirm("L’adresse e-mail du client est " + (email ? "invalide" : "vide") + ". Le PDF ne pourra pas être pré-adressé : continuer quand même ?")) { $("f-email").focus(); $("f-email").scrollIntoView({ block: "center" }); return Promise.resolve(); }
+    return freshPdf().then(function (file) {
+      if (canShareFile(file)) return shareFile(file, emailOk, email);
+      return fallbackMail(file, emailOk, email);
+    });
+  }
+  $("mail-banner-close").addEventListener("click", function () { $("mail-banner").style.display = "none"; });
+
+  // ===== Init =====
+  buildScreen(); fillInputs(); bindAll(); sigInit(); render();
+  window.addEventListener("load", render);
+  window.addEventListener("resize", function () { if ($("sheetWrap").classList.contains("preview")) openPreview(); });
+  window.__devis = { fresh: freshPdf, render: render, state: state, makePdf: makePdf, info: function () { return pdfInfo; } };
+})();

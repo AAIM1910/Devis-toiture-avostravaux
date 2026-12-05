@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3b63">
+<title>Devis toiture</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ================= INTERFACE ÉCRAN ================= -->
+<div class="app" id="app">
+  <header class="topbar">
+    <img src="logo.jpg" alt="AVOSTRAVAUXDOM" class="topbar-logo">
+    <div>
+      <h1>Devis toiture</h1>
+      <p class="muted" id="company-line"></p>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Client</h2>
+      <div class="grid2">
+        <label>Nom du client<input id="f-nom" type="text" autocomplete="name" placeholder="Nom Prénom"></label>
+        <label>Téléphone<input id="f-tel" type="tel" autocomplete="tel" placeholder="06 00 00 00 00"></label>
+        <label class="full">Adresse du chantier<input id="f-adresse" type="text" autocomplete="street-address" placeholder="Adresse du chantier"></label>
+        <label>E-mail<input id="f-email" type="email" autocomplete="email" inputmode="email" placeholder="client@exemple.fr"></label>
+        <label>Date du devis<input id="f-date" type="date"></label>
+        <label>Référence du devis (facultatif)<input id="f-ref" type="text" placeholder="ex. D-2026-001"></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Prestations</h2>
+      <div id="lines"></div>
+      <label class="check"><input type="checkbox" id="f-hidezero" checked> Masquer sur le devis imprimé les lignes à 0 €</label>
+    </section>
+
+    <section class="card total-card">
+      <div class="total-row"><span>Total</span><strong id="total-screen">0,00 €</strong></div>
+    </section>
+
+    <section class="card">
+      <h2>Récapitulatif (sans prix)</h2>
+      <ul class="recap" id="recap-screen"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Mode de règlement</h2>
+      <label class="check"><input type="checkbox" id="f-cheque"> Chèque</label>
+      <label class="check"><input type="checkbox" id="f-credit"> Crédit</label>
+      <div id="mens-wrap" style="display:none"><label>Nombre de mensualités<input id="f-mens" type="text" inputmode="numeric" placeholder="ex. 12"></label><div id="mens-amount-wrap" style="display:none"><label>Montant de la mensualité (€)<input id="f-mens-amt" type="text" inputmode="decimal" placeholder="ex. 1 150"></label></div></div>
+    </section>
+
+    <section class="card">
+      <h2>Signature du client</h2>
+      <p class="muted">« Bon pour accord » : le client signe avec le doigt ou la souris. La date se complète à la main sur le devis imprimé.</p>
+      <div class="sigbox"><canvas id="sig-client" width="900" height="300"></canvas><span class="sig-hint" id="hint-client">Signer ici</span></div>
+      <div class="row"><button class="btn ghost" id="clear-client" type="button">Effacer la signature</button></div>
+    </section>
+
+    <section class="card" id="cgv-card">
+      <h2>Conditions générales de vente</h2>
+      <p id="cgv-status" class="muted"></p>
+    </section>
+
+    <section class="card actions">
+      <button class="btn" id="b-preview" type="button">👁 Aperçu du devis (2 pages A4)</button>
+      <button class="btn primary" id="b-print" type="button">🖨 Imprimer</button>
+      <button class="btn primary" id="b-pdf" type="button">⬇ Télécharger le PDF</button>
+      <button class="btn primary" id="b-mail" type="button">✉ Envoyer par e‑mail</button>
+      <p class="muted small" id="mail-help">Sur téléphone : le PDF est partagé directement (Mail, WhatsApp…). Sinon : le PDF est téléchargé, puis ton application e‑mail s’ouvre : <b>joins‑y le PDF avant d’envoyer</b> (un e‑mail ne peut pas recevoir de pièce jointe automatiquement).</p>
+      <button class="btn danger" id="b-reset" type="button">Nouveau devis (tout effacer)</button>
+    </section>
+    <div style="height:90px"></div>
+  </main>
+
+  <div class="stickybar"><span>Total</span><strong id="total-sticky">0,00 €</strong></div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="mail-banner" id="mail-banner" style="display:none" role="alert"><span id="mail-banner-text"></span><button type="button" id="mail-banner-action" class="mail-action" style="display:none"></button><button type="button" id="mail-banner-close" aria-label="Fermer">✕</button></div>
+
+<!-- ================= DEVIS A4 (aperçu, impression, PDF) ================= -->
+<div id="sheetWrap">
+  <button class="btn primary closeprev" id="b-closeprev" type="button">✕ Fermer l’aperçu</button>
+  <div class="sheet" id="sheet">
+    <div class="s-head">
+      <img src="logo.jpg" alt="" class="s-logo" id="s-logo">
+      <div class="s-company" id="s-company"></div>
+      <div class="s-title"><div class="s-devis">DEVIS</div><div id="s-ref"></div><div id="s-date"></div></div>
+    </div>
+    <div class="s-client">
+      <div><b>Client :</b> <span id="s-nom"></span></div>
+      <div><b>Téléphone :</b> <span id="s-tel"></span></div>
+      <div class="s-wide"><b>Adresse du chantier :</b> <span id="s-adresse"></span></div>
+      <div><b>E‑mail :</b> <span id="s-email"></span></div>
+      <div><b>Conseiller :</b> <span class="s-conseil" id="s-conseiller"></span></div>
+    </div>
+    <table class="s-table">
+      <thead><tr><th class="l">Désignation</th><th>Qté</th><th>Prix unitaire</th><th>Total</th></tr></thead>
+      <tbody id="s-lines"></tbody>
+    </table>
+    <div class="s-recap"><b>Récapitulatif des prestations incluses :</b> <span id="s-recap"></span></div>
+    <div class="s-payrow">
+      <div class="s-pay">
+        <div class="s-pay-title">Mode de règlement</div>
+        <div><span class="cb" id="s-cb-cheque"></span> Chèque</div>
+        <div><span class="cb" id="s-cb-credit"></span> Crédit<span id="s-mens"></span></div>
+        <div id="s-mens-amt" class="s-mens-amt" style="display:none"></div>
+      </div>
+      <div class="s-total"><span>Total</span><strong id="s-total"></strong></div>
+    </div>
+    <div class="s-signs">
+      <div class="s-sign">
+        <div class="s-sign-title">Signature agent « À vos travaux »</div>
+        <div class="s-sign-area agent"><img src="tampon.jpg" alt="" class="s-stamp" id="s-sigimg-stamp"></div>
+        <div class="s-sign-date">Date :</div>
+      </div>
+      <div class="s-sign">
+        <div class="s-sign-title">Signature client — « Bon pour accord »</div>
+        <div class="s-sign-area"><img id="s-sig-client" alt="" class="s-sigimg"></div>
+        <div class="s-sign-date">Date :</div>
+      </div>
+    </div>
+  </div>
+  <div class="sheet sheet2" id="sheet2">
+    <div class="s2-head"><img src="logo.jpg" alt="" class="s2-logo"><div class="s2-title">Conditions générales de vente</div><div class="s2-ref" id="s2-ref"></div></div>
+    <div class="s-cgv" id="s-cgv-wrap">
+      <div class="s-cgv-body" id="s-cgv"></div>
+    </div>
+    <div class="s-bordereau" id="s-bordereau">
+      <div class="s-cut"><span>✂ Détachez ce formulaire</span></div>
+      <div class="s-bord-body" id="s-bord-body"></div>
+    </div>
+  </div>
+</div>
+
+<script src="mini-pdf.js"></script>
+<script src="cgv.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
