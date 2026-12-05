@@ -55,11 +55,18 @@ input:focus{outline:2px solid var(--orange);border-color:var(--orange)}
 .warn{color:#b3261e}
 
 /* ===== Feuille A4 ===== */
-#sheetWrap{position:absolute;left:-12000px;top:0}
-#sheetWrap.preview{position:fixed;left:0;top:0;right:0;bottom:0;background:#4a5058;overflow:auto;z-index:60;padding:56px 0 20px}
-#sheetWrap.preview .sheet{margin:0 auto;box-shadow:0 4px 24px #0008}
-.closeprev{display:none;position:fixed;top:8px;right:8px;width:auto;z-index:70;margin:0}
-#sheetWrap.preview .closeprev{display:block}
+/* Hors aperçu / impression : le devis est rendu hors écran (pas display:none, pour que les images se chargent) */
+#sheetWrap{position:absolute;left:0;top:0;width:210mm;overflow:hidden;height:0;clip:rect(0 0 0 0);clip-path:inset(100%)}
+#sheetWrap.preview{position:fixed;left:0;top:0;right:0;bottom:0;width:auto;height:auto;overflow:hidden;clip:auto;clip-path:none;z-index:80;background:#4a5058;display:flex;flex-direction:column;padding:0}
+#sheetWrap .preview-bar{display:none}
+#sheetWrap.preview .preview-bar{display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#1f3b63;color:#fff;z-index:81}
+.preview-bar-title{font-weight:700;font-size:16px}
+.closeprev{display:block;width:auto;margin:0;padding:10px 14px;background:#fff;color:var(--navy);border:0;flex:none}
+#sheetWrap .preview-stage{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px 8px 24px;touch-action:pan-y}
+#sheetWrap .preview-fit{margin:0 auto;overflow:hidden}
+#sheetWrap .preview-scale{transform-origin:top center}
+#sheetWrap.preview .sheet{margin:0 auto 14px;box-shadow:0 4px 24px #0008}
+body.preview-open{overflow:hidden;overscroll-behavior:none}
 
 .sheet{width:210mm;height:296mm;background:#fff;color:#111;padding:6mm 7mm 5mm;display:flex;flex-direction:column;gap:1.8mm;overflow:hidden;font-family:Arial,Helvetica,sans-serif;font-size:10pt;line-height:1.25}
 .s-head{display:flex;align-items:center;gap:4mm;border-bottom:0.6mm solid var(--orange);padding-bottom:2mm}
@@ -148,8 +155,10 @@ input:focus{outline:2px solid var(--orange);border-color:var(--orange)}
 @page{size:A4 portrait;margin:0}
 @media print{
   html,body{background:#fff;margin:0;padding:0;height:auto}
-  .app,.toast,.closeprev{display:none!important}
-  #sheetWrap,#sheetWrap.preview{position:static!important;background:none;padding:0;overflow:visible;display:block;zoom:1!important}
+  body.preview-open{position:static!important;top:auto!important;left:auto!important;right:auto!important;overflow:visible!important}
+  .app,.toast,.closeprev,.preview-bar,.stickybar,.mail-banner{display:none!important}
+  #sheetWrap,#sheetWrap.preview{position:static!important;background:none;padding:0;overflow:visible!important;display:block;clip:auto;clip-path:none;width:auto;height:auto;left:auto;top:auto}
+  #sheetWrap .preview-stage,#sheetWrap .preview-fit,#sheetWrap .preview-scale{display:block!important;transform:none!important;width:auto!important;height:auto!important;overflow:visible!important;margin:0;padding:0}
   .sheet{margin:0!important;box-shadow:none!important;height:296mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;page-break-after:always;break-after:page;page-break-inside:avoid;break-inside:avoid}
   .sheet2{page-break-after:avoid;break-after:avoid}
 }
@@ -172,3 +181,6 @@ input:focus{outline:2px solid var(--orange);border-color:var(--orange)}
   .app,.stickybar,.toast,.mail-banner,.closeprev,.topbar{display:none!important}
 }
 input,label,.sigbox{scroll-margin-bottom:110px;scroll-margin-top:20px}
+
+.cheque-mod{margin:0 0 10px 28px;font-size:13px;color:#5b6675;font-weight:500}
+.s-cheque-mod{font-size:7.5pt;color:#333;padding-left:6.2mm;line-height:1.2;margin:0 0 0.8mm}
