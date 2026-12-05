@@ -110,6 +110,7 @@
             [["s-sig-client", state.sigClientC]].forEach(function (p) { var img = $(p[0]); if (p[1]) { if (img.getAttribute("src") !== p[1]) img.src = p[1]; } else img.removeAttribute("src"); });
     renderCGV();
     fitCGV($("sheet2"));
+    decodeSig();
   }
 
   // ===== CGV (petits caractères, même page) =====
@@ -182,7 +183,7 @@
     $("b-preview").addEventListener("click", openPreview);
     $("b-closeprev").addEventListener("click", closePreview);
     $("b-print").addEventListener("click", doPrint);
-    $("b-pdf").addEventListener("click", function () { withBusy($("b-pdf"), function () { return freshPdf().then(function (f) { download(f, f.name); showBanner("PDF téléchargé : " + f.name + ". C’est ce fichier (nom et heure ci-dessus) qu’il faut choisir pour l’envoyer."); }).catch(function (e) { console.error(e); toast("PDF indisponible : impression à la place (choisir « Enregistrer en PDF »)", 6000); window.print(); }); }); });
+    $("b-pdf").addEventListener("click", function () { try { var f = freshFileSync(); download(f, f.name); showBanner("PDF téléchargé : " + f.name + ". C’est ce fichier (nom et heure ci-dessus) qu’il faut choisir pour l’envoyer."); } catch (e) { console.error(e); showBanner("Erreur PDF : " + (e && e.name) + " — " + (e && e.message) + ". " + diag() + " Utilisez « Imprimer » puis « Enregistrer en PDF »."); } });
     $("b-mail").addEventListener("click", function () { withBusy($("b-mail"), sendMail); });
   }
 
@@ -266,25 +267,42 @@
   function san(s) { return String(s == null ? "" : s).replace(/\u2011/g, "-").replace(/[\u202f\u00a0]/g, " ").replace(/✕|✂/g, ""); }
   function loadImg(src) { return new Promise(function (res) { if (!src) return res(null); var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { res(null); }; i.src = src; }); }
   function toJpeg(img, maxW, q) {
-    if (!img) return null; var w = Math.min(img.naturalWidth, maxW), h = Math.round(img.naturalHeight * w / img.naturalWidth);
-    var c = document.createElement("canvas"); c.width = w; c.height = h; var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
-    return { data: c.toDataURL("image/jpeg", q || 0.88), ratio: img.naturalWidth / img.naturalHeight };
+    try {
+      if (!img || !img.naturalWidth) return null; var w = Math.min(img.naturalWidth, maxW), h = Math.round(img.naturalHeight * w / img.naturalWidth);
+      var c = document.createElement("canvas"); c.width = w; c.height = h; var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+      return { data: c.toDataURL("image/jpeg", q || 0.88), ratio: img.naturalWidth / img.naturalHeight };
+    } catch (e) { return null; }
   }
-  function makePdf() {
+  // Images décodées à l'avance : la génération du PDF doit être 100 % synchrone (geste utilisateur valide pour navigator.share sur iPhone)
+  var assets = { logo: null, stamp: null, sig: null, sigSrc: "" };
+  function prepAssets() {
+    loadImg($("s-logo").src).then(function (i) { assets.logo = toJpeg(i, 600, 0.9); });
+    loadImg($("s-sigimg-stamp").src).then(function (i) { assets.stamp = toJpeg(i, 733, 0.85); });
+    decodeSig();
+  }
+  function decodeSig() {
+    var src = state.sigClientC;
+    if (!src) { assets.sig = null; assets.sigSrc = ""; return; }
+    if (assets.sigSrc === src) return;
+    loadImg(src).then(function (i) { if (state.sigClientC === src) { assets.sig = toJpeg(i, 700, 0.9); assets.sigSrc = src; } });
+  }
+  function makePdfSync() {
     render();
     var rows = compute(), total = rows.reduce(function (s, r) { return s + r.total; }, 0);
-    return Promise.all([loadImg($("s-logo").src), loadImg($("s-sigimg-stamp").src), loadImg(state.sigClientC)]).then(function (im) {
-      var logo = toJpeg(im[0], 600, 0.9), stamp = toJpeg(im[1], 733, 0.85), sig = toJpeg(im[2], 700, 0.9);
-      var doc = new window.MiniPDF(); drawPdf(doc, rows, total, logo, stamp, sig); return doc.output();
-    });
+    var logo = assets.logo || toJpeg($("s-logo"), 600, 0.9);
+    var stamp = assets.stamp || toJpeg($("s-sigimg-stamp"), 733, 0.85);
+    var sig = null;
+    if (state.sigClientC) sig = (assets.sigSrc === state.sigClientC && assets.sig) || toJpeg($("s-sig-client"), 700, 0.9);
+    var doc = new window.MiniPDF(); drawPdf(doc, rows, total, logo, stamp, sig); return doc.output();
   }
+  function makePdf() { return Promise.resolve(makePdfSync()); }
   var lastDoc = null;
   function drawPdf(doc, rows, total, logo, stamp, sig) {
     lastDoc = doc;
     doc.addPage(); doc.addPage();
     var L = 11, R = 199, W = R - L;
     var dash = function (on) { if (doc.setLineDashPattern) doc.setLineDashPattern(on ? [0.8, 0.8] : [], 0); else if (doc.setLineDash) doc.setLineDash(on ? [0.8, 0.8] : [], 0); };
-    var T = function (s, x, y, o) { o = o || {}; doc.setFont("helvetica", o.bold ? "bold" : "normal"); doc.setFontSize(o.size || 10); doc.setTextColor.apply(doc, o.color || DARK); doc.text(san(s), x, y, { align: o.align || "left" }); };
+    var T = function (s, x, y, o) { o = o || {}; doc.setFont("helvetica", o.bold ? "bold" : "normal"); doc.setFontSize(o.size || 10); doc.setTextColor.apply(doc, o.color || DARK); doc.text(san(s), x, y, { align: o.align || "left", ws: o.ws }); };
     var tw = function (s, size, bold) { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); return doc.getTextWidth(san(s)); };
     var fillC = function (c) { doc.setFillColor.apply(doc, c); }, drawC = function (c) { doc.setDrawColor.apply(doc, c); };
     // ---------- Page 1 ----------
@@ -376,20 +394,30 @@
     if (!best) best = { fs: 3.4, pl: placeCols(cparas, CW, 3.4, H) };
     best.pl.items.forEach(function (it) {
       if (it.col > 2) return;
-      var x0 = L + it.col * (CW + GAP), x = x0, ws = it.words, gap;
-      var sp = best.fs * 0.3528 * 0.28;
-      if (it.justify && ws.length > 1) { var sum = ws.reduce(function (s, w) { return s + w.w * best.fs / 10; }, 0); gap = (CW - sum) / (ws.length - 1); if (gap > sp * 3) gap = sp; } else gap = sp;
-      ws.forEach(function (w) { T(w.t, x, top + it.y, { size: best.fs, bold: w.b }); x += w.w * best.fs / 10 + gap; });
+      var ws = it.words, sp = best.fs * 0.3528 * 0.28, gap = sp;
+      if (it.justify && ws.length > 1) { var sum = ws.reduce(function (s, w) { return s + w.w * best.fs / 10; }, 0); gap = (CW - sum) / (ws.length - 1); if (gap > sp * 3) gap = sp; }
+      drawRuns(T, ws, L + it.col * (CW + GAP), top + it.y, best.fs, gap);
     });
     // ligne de coupe + formulaire
     drawC([70, 70, 70]); doc.setLineWidth(0.35); dash(true); doc.line(L, cutY, R, cutY); dash(false);
     var lab = "8<  Détachez ce formulaire", lw = tw(lab, 7.5, true) + 4; fillC([255, 255, 255]); doc.rect(L + 6, cutY - 1.8, lw, 3.6, "F"); T(lab, L + 8, cutY + 1, { bold: true, size: 7.5, color: [50, 50, 50] });
     drawC([130, 130, 130]); doc.setLineWidth(0.25); doc.rect(L, bTop, W, bh);
     var yy = bTop + 4;
-    flines.forEach(function (ls) { ls.forEach(function (ln) { var x = L + 3; ln.words.forEach(function (w) { T(w.t, x, yy, { size: BF, bold: w.b }); x += w.w * BF / 10 + BF * 0.3528 * 0.28; }); yy += BLH; }); yy += 1.4; });
+    flines.forEach(function (ls) { ls.forEach(function (ln) { drawRuns(T, ln.words, L + 3, yy, BF, BF * 0.3528 * 0.28); yy += BLH; }); yy += 1.4; });
     pdfInfo = { cgvFontPt: Math.round(best.fs * 10) / 10, cols: best.pl.cols };
   }
   var pdfInfo = {};
+  // une seule opération texte par "série" de mots de même police (espacement des mots réglé par Tw)
+  function drawRuns(T, ws, x, y, fs, gap) {
+    var i = 0, K = 72 / 25.4;
+    while (i < ws.length) {
+      var j2 = i, b = ws[i].b, wsum = 0;
+      while (j2 < ws.length && ws[j2].b === b) { wsum += ws[j2].w * fs / 10; j2++; }
+      var n = j2 - i, txt = ws.slice(i, j2).map(function (w) { return w.t; }).join(" ");
+      T(txt, x, y, { size: fs, bold: b, ws: n > 1 ? gap * K - 0.278 * fs : 0 });
+      x += wsum + gap * n; i = j2;
+    }
+  }
   function tokenize(text, boldRe) {
     var m = boldRe ? text.match(boldRe) : null, bold = m ? m[0] : "", rest = m ? text.slice(bold.length) : text, out = [];
     san(bold).split(/\s+/).filter(Boolean).forEach(function (t) { out.push({ t: t, b: true }); });
@@ -424,65 +452,65 @@
     return { cols: col + 1, items: items };
   }
 
-  function makePdfSafe() { return makePdf(); }
-  // PDF toujours régénéré à neuf à chaque clic, à partir des données actuelles (aucun cache) ; nom unique horodaté
-  function freshPdf() {
-    var name = fileName();
-    return makePdfSafe().then(function (blob) { return new File([blob], name, { type: "application/pdf" }); });
-  }
+  // Le PDF est construit à chaque clic, de façon SYNCHRONE, à partir des données actuelles (aucun cache, aucune attente) ; nom unique horodaté
+  function freshFileSync() { var name = fileName(); return new File([makePdfSync()], name, { type: "application/pdf" }); }
+  function freshPdf() { return Promise.resolve(freshFileSync()); }
   function download(blob, name) {
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
   function withBusy(btn, fn) {
-    var t = btn.textContent; btn.disabled = true; btn.textContent = "Patiente…";
-    new Promise(function (res) { res(fn()); }).catch(function (e) { console.error(e); toast("Erreur : " + (e && e.message || e), 6000); }).then(function () { btn.disabled = false; btn.textContent = t; });
+    try { fn(); } catch (e) { console.error(e); showBanner("Erreur : " + (e && e.name) + " — " + (e && e.message || e)); }
   }
 
-  // ===== E-mail =====
+  // ===== Partage / e-mail =====
   function showBanner(msg, actionLabel, action) {
     $("mail-banner-text").textContent = msg;
     var btn = $("mail-banner-action");
     if (actionLabel) { btn.textContent = actionLabel; btn.onclick = action; btn.style.display = ""; } else { btn.style.display = "none"; btn.onclick = null; }
     $("mail-banner").style.display = "flex";
   }
+  function dummyFile() { try { return new File(["%PDF"], "devis.pdf", { type: "application/pdf" }); } catch (e) { return null; } }
   // N'envoie JAMAIS la page, l'URL ou une impression : uniquement le fichier PDF du devis (2 pages)
   function canShareFile(file) { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { return false; } }
+  function diag() { return "[" + location.protocol + " · contexte sécurisé : " + (window.isSecureContext ? "oui" : "non") + " · share : " + (navigator.share ? "oui" : "non") + " · canShare : " + (navigator.canShare ? "oui" : "non") + "]"; }
   function subjectLine() { return "Devis toiture" + (state.nom ? " – " + state.nom : "") + (state.ref ? " (" + state.ref + ")" : ""); }
-  function fallbackMail(file, emailOk, email) {
-    download(file, file.name);
-    showBanner("Le PDF a été téléchargé (" + file.name + "). Joignez-le à l’e-mail qui vient de s’ouvrir avant d’envoyer.");
+  function openMail(file, emailOk, email) {
     var body = "Bonjour" + (state.nom ? " " + state.nom : "") + ",\n\nVeuillez trouver ci-joint votre devis de rénovation de toiture.\n\nCordialement,\n" + COMPANY.nom + "\nTél. " + COMPANY.tel + "\n" + COMPANY.email;
-    var href = "mailto:" + (emailOk ? email : "") + "?subject=" + encodeURIComponent(subjectLine()) + "&body=" + encodeURIComponent(body + "\n\n(Pièce jointe à ajouter : " + file.name + ")");
-    return new Promise(function (r) { setTimeout(function () { window.location.href = href; r(); }, 800); });
+    window.location.href = "mailto:" + (emailOk ? email : "") + "?subject=" + encodeURIComponent(subjectLine()) + "&body=" + encodeURIComponent(body + "\n\n(Pièce jointe à ajouter : " + file.name + ")");
   }
-  function shareFile(file, emailOk, email) {
-    // appel direct (sans attente) quand le PDF est déjà prêt : le geste de l'utilisateur est encore valide (iPhone)
-    return navigator.share({ files: [file], title: subjectLine() }).catch(function (e) {
-      if (e && e.name === "AbortError") return;
-      if (e && e.name === "NotAllowedError") {
-        showBanner("Le PDF est prêt. Touchez le bouton pour le partager (WhatsApp, Mail…).", "Partager le PDF", function () {
-          $("mail-banner").style.display = "none";
-          navigator.share({ files: [file], title: subjectLine() }).catch(function () { fallbackMail(file, emailOk, email); });
-        });
-        return;
-      }
-      return fallbackMail(file, emailOk, email);
-    });
+  function updateShareStatus() {
+    var el = $("share-status"); if (!el) return;
+    var d = dummyFile(), ok = d && canShareFile(d);
+    el.innerHTML = ok ? "Partage direct (WhatsApp, Mail…) : <b>disponible ✓</b>" : "Partage direct : <b>non disponible ici</b> (ouvre l’application depuis son lien web https, ou utilise « Télécharger le PDF » puis partage le fichier depuis l’app Fichiers).";
   }
+  var warnedEmail = null;
   function sendMail() {
     var email = (state.email || "").trim(), emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
-    if (!emailOk && !confirm("L’adresse e-mail du client est " + (email ? "invalide" : "vide") + ". Le PDF ne pourra pas être pré-adressé : continuer quand même ?")) { $("f-email").focus(); $("f-email").scrollIntoView({ block: "center" }); return Promise.resolve(); }
-    return freshPdf().then(function (file) {
-      if (canShareFile(file)) return shareFile(file, emailOk, email);
-      return fallbackMail(file, emailOk, email);
-    });
+    if (!emailOk && warnedEmail !== email) {
+      warnedEmail = email;
+      showBanner("L’adresse e-mail du client est " + (email ? "invalide" : "vide") + ". Touchez une 2e fois « Envoyer » pour continuer sans adresse (ou corrigez-la d’abord).");
+      return;
+    }
+    // PDF construit ICI, de façon synchrone : le geste de l'utilisateur est encore valide quand on appelle navigator.share (exigence iPhone)
+    var file = freshFileSync();
+    if (canShareFile(file)) {
+      var pr;
+      try { pr = navigator.share({ files: [file], title: subjectLine() }); } catch (e) { return shareFailed(e, file, emailOk, email); }
+      return Promise.resolve(pr).catch(function (e) { if (e && e.name === "AbortError") return; shareFailed(e, file, emailOk, email); });
+    }
+    download(file, file.name);
+    showBanner("Le partage direct n’est pas disponible ici (fichier ouvert hors du web, visionneuse intégrée ou ordinateur). Le PDF « " + file.name + " » a été téléchargé : partagez-le depuis l’app Fichiers, ou ouvrez cette application depuis son lien web (https) pour un envoi direct. " + diag(), "Ouvrir un e-mail", function () { openMail(file, emailOk, email); });
+  }
+  function shareFailed(e, file, emailOk, email) {
+    download(file, file.name);
+    showBanner("Le partage a échoué : " + (e && e.name) + " — " + (e && e.message) + ". Le PDF « " + file.name + " » a été téléchargé : partagez-le depuis l’app Fichiers. " + diag(), "Ouvrir un e-mail", function () { openMail(file, emailOk, email); });
   }
   $("mail-banner-close").addEventListener("click", function () { $("mail-banner").style.display = "none"; });
 
   // ===== Init =====
-  buildScreen(); fillInputs(); bindAll(); sigInit(); render();
+  buildScreen(); fillInputs(); bindAll(); sigInit(); render(); prepAssets(); updateShareStatus();
   window.addEventListener("load", render);
   window.addEventListener("resize", function () { if ($("sheetWrap").classList.contains("preview")) layoutPreview(); });
-  window.__devis = { fresh: freshPdf, render: render, state: state, makePdf: makePdf, info: function () { return pdfInfo; } };
+  window.__devis = { fileSync: freshFileSync, fresh: freshPdf, render: render, state: state, makePdf: makePdf, info: function () { return pdfInfo; } };
 })();

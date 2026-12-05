@@ -27,7 +27,7 @@
   P._o = function (s) { this.pages[this.cur].push(s); };
   P.text = function (s, x, y, o) {
     var w = (o && o.align === "right") ? this.getTextWidth(s) : 0;
-    this._o("BT /" + (this.bold ? "F2" : "F1") + " " + f(this.size) + " Tf " + rg(this.tc) + " rg " + f((x - w) * K) + " " + f(841.89 - y * K) + " Td (" + esc(enc(s)) + ") Tj ET");
+    this._o("BT /" + (this.bold ? "F2" : "F1") + " " + f(this.size) + " Tf " + rg(this.tc) + " rg " + f((o && o.ws) || 0) + " Tw " + f((x - w) * K) + " " + f(841.89 - y * K) + " Td (" + esc(enc(s)) + ") Tj ET");
   };
   P._stroke = function () { return f(this.lw * K) + " w " + rg(this.dc) + " RG " + (this.dash || "[] 0 d"); };
   P.line = function (x1, y1, x2, y2) { this._o(this._stroke() + " " + f(x1 * K) + " " + f(841.89 - y1 * K) + " m " + f(x2 * K) + " " + f(841.89 - y2 * K) + " l S"); };
@@ -53,42 +53,33 @@
     this._o("q " + f(w * K) + " 0 0 " + f(h * K) + " " + f(x * K) + " " + f(841.89 - (y + h) * K) + " cm /Im" + id + " Do Q");
   };
   function bytes(s) { var u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; }
-  function deflate(u) {
-    if (typeof CompressionStream === "undefined") return Promise.resolve(null);
-    try {
-      var cs = new CompressionStream("deflate"), wr = cs.writable.getWriter(); wr.write(u); wr.close();
-      return new Response(cs.readable).arrayBuffer().then(function (b) { return new Uint8Array(b); }, function () { return null; });
-    } catch (e) { return Promise.resolve(null); }
-  }
+  // Sortie SYNCHRONE (aucune attente : indispensable pour appeler navigator.share dans le geste de l'utilisateur sur iPhone)
   P.output = function () {
     var self = this, parts = [], offs = [], len = 0;
     var push = function (s) { var u = typeof s === "string" ? bytes(s) : s; parts.push(u); len += u.length; };
     var obj = function (n, body) { offs[n] = len; push(n + " 0 obj\n"); push(body); push("\nendobj\n"); };
-    var np = this.pages.length, ni = this.imgs.length;
-    return Promise.all(this.pages.map(function (ops) { var u = bytes(ops.join("\n")); return deflate(u).then(function (d) { return { raw: u, def: d }; }); })).then(function (cs) {
-      push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-      var imgBase = 5 + 2 * np, kids = [], xo = "", p, i;
-      for (i = 0; i < ni; i++) xo += "/Im" + (i + 1) + " " + (imgBase + i) + " 0 R ";
-      obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
-      for (p = 0; p < np; p++) kids.push((5 + 2 * p) + " 0 R");
-      obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + np + " >>");
-      obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
-      obj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
-      for (p = 0; p < np; p++) {
-        obj(5 + 2 * p, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << " + xo + ">> >> /Contents " + (6 + 2 * p) + " 0 R >>");
-        var c = cs[p], data = c.def || c.raw;
-        offs[6 + 2 * p] = len; push((6 + 2 * p) + " 0 obj\n<< /Length " + data.length + (c.def ? " /Filter /FlateDecode" : "") + " >>\nstream\n"); push(data); push("\nendstream\nendobj\n");
-      }
-      self.imgs.forEach(function (im, k) {
-        var n = imgBase + k; offs[n] = len;
-        push(n + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + im.W + " /Height " + im.H + " /ColorSpace /" + (im.comp === 1 ? "DeviceGray" : "DeviceRGB") + " /BitsPerComponent 8 /Filter /DCTDecode /Length " + im.bin.length + " >>\nstream\n"); push(bytes(im.bin)); push("\nendstream\nendobj\n");
-      });
-      var total = imgBase + ni, xref = len;
-      push("xref\n0 " + total + "\n0000000000 65535 f \n");
-      for (var q = 1; q < total; q++) push(String(offs[q]).padStart(10, "0") + " 00000 n \n");
-      push("trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF");
-      return new Blob(parts, { type: "application/pdf" });
+    var np = this.pages.length, ni = this.imgs.length, imgBase = 5 + 2 * np, kids = [], xo = "", p, i;
+    push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    for (i = 0; i < ni; i++) xo += "/Im" + (i + 1) + " " + (imgBase + i) + " 0 R ";
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    for (p = 0; p < np; p++) kids.push((5 + 2 * p) + " 0 R");
+    obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + np + " >>");
+    obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+    obj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    for (p = 0; p < np; p++) {
+      obj(5 + 2 * p, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << " + xo + ">> >> /Contents " + (6 + 2 * p) + " 0 R >>");
+      var data = bytes(this.pages[p].join("\n"));
+      offs[6 + 2 * p] = len; push((6 + 2 * p) + " 0 obj\n<< /Length " + data.length + " >>\nstream\n"); push(data); push("\nendstream\nendobj\n");
+    }
+    this.imgs.forEach(function (im, k) {
+      var n = imgBase + k; offs[n] = len;
+      push(n + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + im.W + " /Height " + im.H + " /ColorSpace /" + (im.comp === 1 ? "DeviceGray" : "DeviceRGB") + " /BitsPerComponent 8 /Filter /DCTDecode /Length " + im.bin.length + " >>\nstream\n"); push(bytes(im.bin)); push("\nendstream\nendobj\n");
     });
+    var total = imgBase + ni, xref = len;
+    push("xref\n0 " + total + "\n0000000000 65535 f \n");
+    for (var q = 1; q < total; q++) push(String(offs[q]).padStart(10, "0") + " 00000 n \n");
+    push("trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF");
+    return new Blob(parts, { type: "application/pdf" });
   };
   window.MiniPDF = MiniPDF;
 })();
