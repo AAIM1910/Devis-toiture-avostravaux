@@ -11,6 +11,8 @@
   };
 
   // Aucune TVA n'est appliquée ni affichée : un seul « Total » (HT/TTC non précisé).
+  var AMB_RATE = 0.05; // remise « Ambassadeur » (référencer 3 contacts)
+  var AMB_LABEL = "AMBASSADEUR (référencer 3 contacts) : - 5 %";
   var TVA_RATE = 0.021; // taux de TVA (les prix unitaires saisis sont des prix TTC)
   var VALID_DAYS = 14;  // validité de l'offre
   var LINES = [
@@ -38,16 +40,27 @@
   var $ = function (id) { return document.getElementById(id); };
   var eur = function (n) { return n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, " ") + " €"; };
   var numFmt = function (n) { return n.toLocaleString("fr-FR", { maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, " "); };
-  var parse = function (s) { var v = parseFloat(String(s || "").replace(",", ".").replace(/\s/g, "")); return isNaN(v) || v < 0 ? 0 : v; };
+  // Nombre saisi : accepte virgule ou point décimal, espaces / espaces insécables comme séparateurs de milliers, « € » ignoré
+  // « 1 150,50 » → 1150.5 ; « 1150.50 » → 1150.5 ; « 1.150,50 » → 1150.5 ; « 12,5 » → 12.5
+  var parse = function (s) {
+    var t = String(s == null ? "" : s).replace(/[\s\u00a0\u202f€]/g, "");
+    var lc = t.lastIndexOf(","), ld = t.lastIndexOf(".");
+    if (lc >= 0 && ld >= 0) { var dec = Math.max(lc, ld); t = t.slice(0, dec).replace(/[.,]/g, "") + "." + t.slice(dec + 1); }
+    else if (lc >= 0) t = t.replace(/,/g, (t.split(",").length > 2) ? "" : ".");
+    else if (ld >= 0 && t.split(".").length > 2) t = t.replace(/\./g, "");
+    var v = parseFloat(t); return isNaN(v) || v < 0 ? 0 : v;
+  };
+  var fmtAmount = function (s) { var n = parse(s); return n > 0 ? eur(n) : ""; }; // affichage en euros : « 1 150,50 € »
+  var fmtAmountInput = function (s) { var n = parse(s); return n > 0 ? eur(n).replace(/ €$/, "") : String(s || ""); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var todayISO = function () { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   var frDate = function (iso) { if (!iso) return ""; var p = iso.split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso; };
 
-  var state = { nom: "", tel: "", adresse: "", email: "", date: todayISO(), ref: "", hidezero: true, qty: {}, chauffe: false, sig: "", sigClient: "", sigClientC: "", cheque: false, credit: false, mens: "", mensAmt: "" };
+  var state = { nom: "", tel: "", adresse: "", email: "", date: todayISO(), ref: "", hidezero: true, qty: {}, chauffe: false, sig: "", sigClient: "", sigClientC: "", cheque: false, credit: false, mens: "", mensAmt: "", chequeNb: "", chequeAmt: "", ambassadeur: false };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved) Object.assign(state, saved); } catch (e) {}
   var save = function () { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
-  var BUILD = "2026-12-06 20:32 · v1.9";
+  var BUILD = "2026-12-06 21:30 · v1.10";
   function formIsEmpty() {
     syncFromForm();
     var anyQty = LINES.some(function (l) { return l.type === "qty" && parse(state.qty[l.id]) > 0; });
@@ -76,9 +89,11 @@
     return out;
   }
   // HT = TTC / (1 + taux), TVA = TTC - HT, calculés en centimes entiers (cohérents : HT + TVA = TTC)
-  function totalsTTC(ttc) {
-    var ttcC = Math.round(ttc * 100), htC = Math.round(ttcC / (1 + TVA_RATE)), tvaC = ttcC - htC;
-    return { ttc: ttcC / 100, ht: htC / 100, tva: tvaC / 100 };
+  // Remise Ambassadeur (si cochée) : appliquée au sous-total TTC, arrondie au centime ; HT et TVA recalculés sur le TTC remisé
+  function totalsTTC(sub, amb) {
+    var subC = Math.round(sub * 100), remC = amb ? Math.round(subC * AMB_RATE) : 0, ttcC = subC - remC;
+    var htC = Math.round(ttcC / (1 + TVA_RATE)), tvaC = ttcC - htC;
+    return { sub: subC / 100, remise: remC / 100, amb: !!amb, ttc: ttcC / 100, ht: htC / 100, tva: tvaC / 100 };
   }
   var tvaLabel = function () { return "TVA " + String(+(TVA_RATE * 100).toFixed(2)).replace(".", ",") + " %"; };
   function addDaysISO(iso, n) {
@@ -127,6 +142,7 @@
     $("f-hidezero").checked = !!state.hidezero;
     $("q-chauffe").checked = !!state.chauffe;
     $("f-cheque").checked = !!state.cheque; $("f-credit").checked = !!state.credit; $("f-mens").value = state.mens || ""; $("f-mens-amt").value = state.mensAmt || "";
+    $("f-cheque-nb").value = state.chequeNb || ""; $("f-cheque-amt").value = state.chequeAmt || ""; $("f-amb").checked = !!state.ambassadeur;
     LINES.forEach(function (l) { if (l.type === "qty") $("q-" + l.id).value = state.qty[l.id] || ""; });
   }
 
@@ -138,6 +154,7 @@
     state.hidezero = $("f-hidezero").checked; state.chauffe = $("q-chauffe").checked;
     state.cheque = $("f-cheque").checked; state.credit = $("f-credit").checked;
     state.mens = $("f-mens").value; state.mensAmt = $("f-mens-amt").value;
+    state.chequeNb = $("f-cheque-nb").value; state.chequeAmt = $("f-cheque-amt").value; state.ambassadeur = $("f-amb").checked;
     LINES.forEach(function (l) { if (l.type === "qty") state.qty[l.id] = $("q-" + l.id).value; });
     save();
   }
@@ -147,8 +164,10 @@
     var rows = compute(), total = 0;
     rows.forEach(function (r) { total += r.total; $("lt-" + r.l.id).textContent = eur(r.total); });
     $("tl-chauffe").textContent = state.chauffe ? "Oui" : "Non";
-    $("total-screen").textContent = eur(total);
-    $("total-sticky").textContent = eur(total);
+    var tt = totalsTTC(total, state.ambassadeur);
+    $("total-screen").textContent = eur(tt.ttc);
+    $("total-sticky").textContent = eur(tt.ttc);
+    $("amb-note").textContent = state.ambassadeur ? "Remise Ambassadeur : - " + eur(tt.remise) + " (sous-total " + eur(tt.sub) + ")" : "";
 
     // Feuille
     $("s-nom").textContent = state.nom; $("s-tel").textContent = state.tel;
@@ -162,8 +181,10 @@
         (o.inclus ? '<td><span class="incl">Inclus</span></td><td><span class="incl">Inclus</span></td>' : "<td>" + o.pu + "</td><td>" + eur(o.total) + "</td>") + "</tr>";
     });
     $("s-lines").innerHTML = body;
-    var tt = totalsTTC(total);
     $("s-total").textContent = eur(tt.ttc); $("s-ht").textContent = eur(tt.ht); $("s-tva").textContent = eur(tt.tva); $("s-tva-l").textContent = tvaLabel();
+    $("s-amb-label").textContent = AMB_LABEL; $("s-cb-amb").classList.toggle("on", !!state.ambassadeur);
+    $("s-remise").style.display = state.ambassadeur ? "" : "none";
+    $("s-sub").textContent = eur(tt.sub); $("s-rem-l").textContent = "Remise Ambassadeur - " + String(+(AMB_RATE * 100).toFixed(2)).replace(".", ",") + " %"; $("s-rem").textContent = "- " + eur(tt.remise);
     $("s-dt1").textContent = devisTitle(); $("s-dt2").textContent = devisSubtitle();
     $("mens-wrap").style.display = state.credit ? "" : "none";
     $("s-cb-cheque").classList.toggle("on", !!state.cheque);
@@ -171,11 +192,15 @@
     var showAmt = state.credit && !state.cheque, amtTxt = String(state.mensAmt || "").replace(/€/g, "").trim();
     $("mens-amount-wrap").style.display = showAmt ? "" : "none";
     $("s-mens-amt").style.display = showAmt ? "" : "none";
-    $("s-mens-amt").innerHTML = "Montant de la mensualité : " + (amtTxt ? esc(amtTxt) + " €" : '<span class="blank-line"></span> €');
+    $("s-mens-amt").innerHTML = "Montant de la mensualité : " + (amtTxt ? esc(fmtAmount(amtTxt) || amtTxt + " €") : '<span class="blank-line"></span> €');
+    $("cheque-wrap").style.display = state.cheque ? "" : "none";
+    $("s-cheque-det").style.display = state.cheque ? "" : "none";
+    $("s-cheque-det").innerHTML = "Chèque — " + (String(state.chequeNb || "").trim() ? "<b>" + esc(String(state.chequeNb).trim()) + "</b>" : '<span class="blank-line short"></span>') + " chèque(s) de " + (fmtAmount(state.chequeAmt) ? "<b>" + esc(fmtAmount(state.chequeAmt)) + "</b>" : '<span class="blank-line"></span> €');
     $("s-mens").innerHTML = state.credit ? "— <b>" + esc(state.mens || "…") + "</b> mensualité(s)" : "";
             [["s-sig-client", state.sigClientC]].forEach(function (p) { var img = $(p[0]); if (p[1]) { if (img.getAttribute("src") !== p[1]) img.src = p[1]; } else img.removeAttribute("src"); });
     renderCGV();
     fitCGV($("sheet2"));
+    fitPage1();
     decodeSig();
   }
 
@@ -236,14 +261,17 @@
   function bindAll() {
     bind("f-nom", "nom"); bind("f-tel", "tel"); bind("f-adresse", "adresse"); bind("f-email", "email"); bind("f-date", "date"); bind("f-ref", "ref");
     $("f-hidezero").addEventListener("change", function (e) { state.hidezero = e.target.checked; save(); render(); });
-    bind("f-mens", "mens"); bind("f-mens-amt", "mensAmt");
+    bind("f-mens", "mens"); bind("f-mens-amt", "mensAmt"); bind("f-cheque-nb", "chequeNb"); bind("f-cheque-amt", "chequeAmt");
+    // montants saisis à la main : mise en forme « 1 150,50 » à la sortie du champ (le calcul reste manuel)
+    ["f-mens-amt", "f-cheque-amt"].forEach(function (id) { $(id).addEventListener("blur", function (e) { e.target.value = fmtAmountInput(e.target.value); syncFromForm(); render(); }); });
+    $("f-amb").addEventListener("change", function (e) { state.ambassadeur = e.target.checked; save(); render(); });
     $("f-cheque").addEventListener("change", function (e) { state.cheque = e.target.checked; save(); render(); });
     $("f-credit").addEventListener("change", function (e) { state.credit = e.target.checked; save(); render(); });
     $("q-chauffe").addEventListener("change", function (e) { state.chauffe = e.target.checked; save(); render(); });
     LINES.forEach(function (l) { if (l.type === "qty") { var el = $("q-" + l.id), fn = function (e) { state.qty[l.id] = e.target.value; save(); render(); }; el.addEventListener("input", fn); el.addEventListener("change", fn); } });
     $("b-reset").addEventListener("click", function () {
       if (!confirm("Effacer ce devis et en commencer un nouveau ?")) return;
-      state = { nom: "", tel: "", adresse: "", email: "", date: todayISO(), ref: "", hidezero: true, qty: {}, chauffe: false, sig: "", sigClient: "", sigClientC: "", cheque: false, credit: false, mens: "", mensAmt: "" };
+      state = { nom: "", tel: "", adresse: "", email: "", date: todayISO(), ref: "", hidezero: true, qty: {}, chauffe: false, sig: "", sigClient: "", sigClientC: "", cheque: false, credit: false, mens: "", mensAmt: "", chequeNb: "", chequeAmt: "", ambassadeur: false };
       save(); fillInputs(); pads.forEach(function (p) { p.clear(true); }); render(); window.scrollTo(0, 0);
     });
     $("b-preview").addEventListener("click", function () { openPreview(); });
@@ -395,10 +423,50 @@
     var stamp = assets.stamp || toJpeg($("s-sigimg-stamp"), 733, 0.85);
     var sig = null;
     if (state.sigClientC) sig = (assets.sigSrc === state.sigClientC && assets.sig) || toJpeg($("s-sig-client"), 700, 0.9);
-    var doc = new window.MiniPDF(); doc.title = "Devis toiture" + (state.nom ? " - " + state.nom : ""); drawPdf(doc, rows, total, logo, stamp, sig); return doc.output();
+    var doc = new window.MiniPDF(); doc.useFonts(window.INTER); doc.title = "Devis toiture" + (state.nom ? " - " + state.nom : ""); drawPdf(doc, rows, total, logo, stamp, sig); return doc.output();
   }
   function makePdf() { return Promise.resolve(makePdfSync()); }
-  var lastDoc = null;
+  // Répartition verticale de la page 1 : minimum (lignes serrées, signatures 40 mm, espacements courts) puis le reste est
+  // réparti sur le padding des lignes, la hauteur des signatures et les espacements entre blocs ; ne dépasse jamais la page.
+  var BASE_PAD = 1.4, BASE_SH = 40, BASE_G = [4.5, 5, 2.5, 5, 5];
+  function fillLayout(total, bottom, n) {
+    var pad = BASE_PAD, sh = BASE_SH, g = BASE_G.slice(), guard = 0;
+    // 1) trop haut ? on resserre (padding, puis signatures, puis espacements)
+    while (total(pad, sh, g) > bottom + 0.01 && guard++ < 200) {
+      if (pad > 0.5) pad = Math.max(0.5, pad - 0.1);
+      else if (sh > 32) sh = Math.max(32, sh - 0.5);
+      else g = g.map(function (v) { return Math.max(1.5, v - 0.1); });
+    }
+    var F = bottom - total(pad, sh, g);
+    if (F > 0.01) {
+      var padAdd = Math.min(4.2, F * 0.5 / (2 * n)); pad += padAdd; F -= padAdd * 2 * n;
+      var shAdd = Math.min(24, F * 0.35); sh += shAdd; F -= shAdd;
+      var gAdd = Math.min(12, F / 5); g = g.map(function (v) { return v + gAdd; }); F -= gAdd * 5;
+      if (F > 0.01) { var more = Math.min(3, F * 0.5 / (2 * n)); pad += more; F -= more * 2 * n; var s2 = Math.min(30, F); sh += s2; F -= s2; g = g.map(function (v) { return v + F / 5; }); }
+    }
+    return { pad: pad, sh: sh, g: g };
+  }
+  // même répartition pour la feuille HTML (aperçu / impression) : mesures réelles en mm, variables CSS
+  function fitPage1() {
+    var sh = $("sheet"); if (!sh || !sh.firstElementChild) return;
+    var mm = function (px) { return px * 25.4 / 96; };
+    var setv = function (pad, shh, g) {
+      sh.style.setProperty("--rp", pad + "mm"); sh.style.setProperty("--sh", shh + "mm");
+      g.forEach(function (v, i) { sh.style.setProperty("--g" + (i + 1), v + "mm"); });
+    };
+    var cs = getComputedStyle(sh), inner = sh.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    var n = sh.querySelectorAll("#s-lines tr").length || 1;
+    var measure = function () { var k = (sh.getBoundingClientRect().height / sh.offsetHeight) || 1; /* l'aperçu est réduit par transform : on mesure en pixels non réduits */ return mm((sh.lastElementChild.getBoundingClientRect().bottom - sh.firstElementChild.getBoundingClientRect().top) / k); };
+    var cur = { pad: BASE_PAD, sh: BASE_SH, g: BASE_G.slice() };
+    setv(cur.pad, cur.sh, cur.g);
+    var h0 = measure(), top = mm(inner);
+    var lay = fillLayout(function (pad, shh, g) { return h0 + 2 * n * (pad - BASE_PAD) + (shh - BASE_SH) + g.reduce(function (s, v, i) { return s + v - BASE_G[i]; }, 0); }, top, n);
+    setv(lay.pad, lay.sh, lay.g);
+    var guard = 0; // sécurité : arrondis de rendu
+    while (measure() > top + 0.05 && guard++ < 40) { lay.pad = Math.max(0.3, lay.pad - 0.1); lay.sh = Math.max(30, lay.sh - 0.3); setv(lay.pad, lay.sh, lay.g); }
+    sh.setAttribute("data-fill", lay.pad.toFixed(2) + "/" + lay.sh.toFixed(1));
+  }
+  var fontsReady = false, lastDoc = null;
   function drawPdf(doc, rows, total, logo, stamp, sig) {
     lastDoc = doc;
     doc.addPage(); doc.addPage();
@@ -409,6 +477,25 @@
     var fillC = function (c) { doc.setFillColor.apply(doc, c); }, drawC = function (c) { doc.setDrawColor.apply(doc, c); };
     // ---------- Page 1 ----------
     doc.setPage(1);
+    var WHITE = [255, 255, 255], GREY = [119, 119, 119];
+    // colonnes : LOT | DÉSIGNATION | QTÉ | PU TTC | TOTAL TTC
+    var cDes = L + 11, cQ = cDes + 102 + 20 - 2.5, cP = cQ + 29, cT = R - 2.5, desW = 102 - 5;
+    var DNS = 9.5, DDS = 7.2, dnLH = 4.1, ddLH = 3.0, THEAD = 9, CLIENT_H = 23, TITLE_H = 11.5, BOT = 289;
+    var LT = lots(), tt = totalsTTC(total, state.ambassadeur);
+    var prep = LT.map(function (o) {
+      doc.setFont("helvetica", "bold"); doc.setFontSize(DNS);
+      var dn = doc.splitTextToSize(san(o.label), desW);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(DDS);
+      var dd = doc.splitTextToSize(san(o.desc), desW);
+      return { o: o, dn: dn, dd: dd, ch: dn.length * dnLH + dd.length * ddLH };
+    });
+    var sumCH = prep.reduce(function (s, r) { return s + r.ch; }, 0), n = prep.length;
+    var BLOCK_H = tt.amb ? 55.5 : 49.5;
+    // répartition de la hauteur A4 : on part d'un minimum, le reste est réparti (lignes, signatures, espacements)
+    var lay = fillLayout(function (pad, sh, g) { return 36.5 + g[0] + CLIENT_H + g[1] + TITLE_H + g[2] + THEAD + sumCH + 2 * pad * n + g[3] + BLOCK_H + g[4] + sh; }, BOT, n);
+    var G = lay.g, SH = lay.sh, padV = lay.pad, sy = BOT - SH;
+    pdfInfo = { lots: n, padV: padV, sh: SH, gaps: G, sigTop: sy, sigBottom: sy + SH, amb: tt.amb, font: doc.ft ? "Inter" : "Helvetica" };
+    // en-tête
     if (logo) doc.addImage(logo.data, "JPEG", L, 9, 24 * logo.ratio, 24);
     var cx = L + 24 * (logo ? logo.ratio : 1.7) + 5;
     T(COMPANY.nom, cx, 15, { bold: true, size: 11, color: NAVY });
@@ -419,39 +506,27 @@
     T("Date : " + frDate(state.date), R, state.ref ? 31 : 27, { size: 10, align: "right" });
     drawC(ORANGE); doc.setLineWidth(0.6); doc.line(L, 36.5, R, 36.5);
     // client
-    drawC([170, 170, 170]); doc.setLineWidth(0.3); doc.roundedRect(L, 41, W, 23, 1, 1);
-    var cut = function (s, w, size) { var t = doc.splitTextToSize(san(s), w); doc.setFontSize(size); return t[0] || ""; };
-    T("Client :", L + 4, 47.5, { bold: true, size: 10.5 }); T(cut(state.nom, 70, 10.5), L + 4 + tw("Client : ", 10.5, true), 47.5, { size: 10.5 });
-    T("Téléphone :", 105, 47.5, { bold: true, size: 10.5 }); T(state.tel, 105 + tw("Téléphone : ", 10.5, true), 47.5, { size: 10.5 });
-    T("Adresse du chantier :", L + 4, 54, { bold: true, size: 10.5 }); T(cut(state.adresse, 125, 10.5), L + 4 + tw("Adresse du chantier : ", 10.5, true), 54, { size: 10.5 });
-    T("E-mail :", L + 4, 60.5, { bold: true, size: 10.5 }); T(cut(state.email, 85, 10.5), L + 4 + tw("E-mail : ", 10.5, true), 60.5, { size: 10.5 });
-    T("Conseiller :", 105, 60.5, { bold: true, size: 10.5 }); T(COMPANY.conseiller, 105 + tw("Conseiller : ", 10.5, true), 60.5, { size: 10.5 });
+    var cy = 36.5 + G[0];
+    drawC([170, 170, 170]); doc.setLineWidth(0.3); doc.roundedRect(L, cy, W, CLIENT_H, 1, 1);
+    var cut = function (s, w, size) { doc.setFont("helvetica", "normal"); doc.setFontSize(size); var t = doc.splitTextToSize(san(s), w); return t[0] || ""; };
+    T("Client :", L + 4, cy + 6.5, { bold: true, size: 10.5 }); T(cut(state.nom, 70, 10.5), L + 4 + tw("Client : ", 10.5, true), cy + 6.5, { size: 10.5 });
+    T("Téléphone :", 105, cy + 6.5, { bold: true, size: 10.5 }); T(state.tel, 105 + tw("Téléphone : ", 10.5, true), cy + 6.5, { size: 10.5 });
+    T("Adresse du chantier :", L + 4, cy + 13, { bold: true, size: 10.5 }); T(cut(state.adresse, 125, 10.5), L + 4 + tw("Adresse du chantier : ", 10.5, true), cy + 13, { size: 10.5 });
+    T("E-mail :", L + 4, cy + 19.5, { bold: true, size: 10.5 }); T(cut(state.email, 85, 10.5), L + 4 + tw("E-mail : ", 10.5, true), cy + 19.5, { size: 10.5 });
+    T("Conseiller :", 105, cy + 19.5, { bold: true, size: 10.5 }); T(COMPANY.conseiller, 105 + tw("Conseiller : ", 10.5, true), cy + 19.5, { size: 10.5 });
     // titre + sous-titre
-    T(devisTitle(), L, 72.5, { bold: true, size: 15, color: NAVY });
-    T(devisSubtitle(), L, 78, { size: 8.5, color: [119, 119, 119] });
-    // tableau des lots : LOT | DÉSIGNATION | QTÉ | PU TTC | TOTAL TTC
-    var WHITE = [255, 255, 255], GREY = [119, 119, 119];
-    var cDes = L + 12, cQ = L + 112 + 22 - 2.5, cP = cQ + 26, cT = R - 2.5, desW = 100 - 5;
-    var SH = 44, BH = 43, sy = 289 - SH;
-    var y = 82, hh = 8.5;
+    var ty = cy + CLIENT_H + G[1];
+    T(devisTitle(), L, ty + 5.5, { bold: true, size: 15, color: NAVY });
+    T(devisSubtitle(), L, ty + 10.6, { size: 8.5, color: GREY });
+    // tableau des lots
+    var y = ty + TITLE_H + G[2], hh = THEAD;
     fillC(NAVY); doc.rect(L, y, W, hh, "F");
-    var spaced = function (s, x, yy, right, o) { var cs = 0.9, w = tw(s, 7.5, true) + (s.length - 1) * cs / K; o.cs = cs; T(s, right ? x - w : x, yy, o); };
-    var HO = { bold: true, size: 7.5, color: WHITE };
-    spaced("LOT", L + 3, y + 5.4, false, Object.assign({}, HO)); spaced("DÉSIGNATION", cDes + 2.5, y + 5.4, false, Object.assign({}, HO));
-    spaced("QTÉ", cQ, y + 5.4, true, Object.assign({}, HO)); spaced("PU TTC", cP, y + 5.4, true, Object.assign({}, HO)); spaced("TOTAL TTC", cT, y + 5.4, true, Object.assign({}, HO));
+    var spaced = function (s, x, yy, right) { var cs = 0.9, w = tw(s, 7.5, true) + (s.length - 1) * cs / K; T(s, right ? x - w : x, yy, { bold: true, size: 7.5, color: WHITE, cs: cs }); };
+    spaced("LOT", L + 3, y + 5.8, false); spaced("DÉSIGNATION", cDes + 2.5, y + 5.8, false);
+    spaced("QTÉ", cQ, y + 5.8, true); spaced("PU TTC", cP, y + 5.8, true); spaced("TOTAL TTC", cT, y + 5.8, true);
     y += hh;
-    var LT = lots(), DNS = 9.5, DDS = 7.5, dnLH = 4.1, ddLH = 3.1;
-    var prep = LT.map(function (o) {
-      doc.setFont("helvetica", "bold"); doc.setFontSize(DNS);
-      var dn = doc.splitTextToSize(san(o.label), desW);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(DDS);
-      var dd = doc.splitTextToSize(san(o.desc), desW);
-      return { o: o, dn: dn, dd: dd, ch: dn.length * dnLH + dd.length * ddLH };
-    });
-    var availTable = (sy - 3 - BH - 4) - y, sumCH = prep.reduce(function (s, r) { return s + r.ch; }, 0);
-    var padV = Math.max(1.0, Math.min(3.6, (availTable - sumCH) / (2 * prep.length)));
     prep.forEach(function (r) {
-      var rh = r.ch + 2 * padV, base = y + padV + 3.2;
+      var rh = r.ch + 2 * padV, base = y + padV + 3.1;
       T(r.o.n, L + 3, base, { bold: true, size: 11, color: ORANGE });
       r.dn.forEach(function (ln, i) { T(ln, cDes + 2.5, base + i * dnLH, { bold: true, size: DNS }); });
       r.dd.forEach(function (ln, i) { T(ln, cDes + 2.5, base + r.dn.length * dnLH + i * ddLH - 0.3, { size: DDS, color: GREY }); });
@@ -460,29 +535,43 @@
       else { T(r.o.pu, cP, base, { size: 10, align: "right" }); T(eur(r.o.total), cT, base, { size: 10, align: "right" }); }
       y += rh; drawC([224, 224, 224]); doc.setLineWidth(0.25); doc.line(L, y, R, y);
     });
-    // totaux (gauche : HT / TVA + règlement ; droite : TOTAL TTC + note)
-    var tt = totalsTTC(total), yb = y + 4;
+    // bloc totaux : gauche = HT / TVA + règlement ; droite = case Ambassadeur, remise, TOTAL TTC, note
+    var yb = y + G[3], cb = function (x, yy, on) { drawC(DARK); doc.setLineWidth(0.35); doc.rect(x, yy - 3.4, 4.2, 4.2); if (on) { doc.setLineWidth(0.6); doc.line(x + 0.7, yy - 2.7, x + 3.5, yy + 0.1); doc.line(x + 3.5, yy - 2.7, x + 0.7, yy + 0.1); } };
     T("Total HT", L + 2, yb + 4, { size: 10, color: [102, 102, 102] }); T(eur(tt.ht), L + 74, yb + 4, { size: 10, align: "right" });
     T(tvaLabel(), L + 2, yb + 9.2, { size: 10, color: [102, 102, 102] }); T(eur(tt.tva), L + 74, yb + 9.2, { size: 10, align: "right" });
     var py = yb + 12, showAmt = state.credit && !state.cheque, amtTxt = String(state.mensAmt || "").replace(/€/g, "").trim();
-    var ph = 31; drawC(NAVY); doc.setLineWidth(0.4); doc.roundedRect(L, py, 74, ph, 1, 1);
+    var ph = 37; drawC(NAVY); doc.setLineWidth(0.4); doc.roundedRect(L, py, 74, ph, 1, 1);
     T("Mode de règlement", L + 4, py + 6, { bold: true, size: 10.5, color: NAVY });
-    var cb = function (x, yy, on) { drawC(DARK); doc.setLineWidth(0.35); doc.rect(x, yy - 3.4, 4.2, 4.2); if (on) { doc.setLineWidth(0.6); doc.line(x + 0.7, yy - 2.7, x + 3.5, yy + 0.1); doc.line(x + 3.5, yy - 2.7, x + 0.7, yy + 0.1); } };
     cb(L + 4, py + 12.5, state.cheque); T("Chèque", L + 10.5, py + 12.5, { size: 10.5 });
     T("modalité règlement par chèque", L + 10.5, py + 17, { size: 7.5, color: [60, 60, 60] });
-    cb(L + 4, py + 23, state.credit); T("Crédit" + (state.credit ? " — " + (state.mens || "…") + " mensualité(s)" : ""), L + 10.5, py + 23, { size: 10.5 });
-    if (showAmt) {
-      var lbl = "Montant de la mensualité : "; T(lbl + (amtTxt ? amtTxt + " €" : ""), L + 4, py + 28.5, { bold: true, size: 9.5, color: NAVY });
-      if (!amtTxt) { var lx = L + 4 + tw(lbl, 9.5, true); drawC(NAVY); doc.setLineWidth(0.25); doc.line(lx, py + 28.8, lx + 22, py + 28.8); T("€", lx + 23, py + 28.5, { bold: true, size: 9.5, color: NAVY }); }
+    if (state.cheque) { // « Chèque — 3 chèque(s) de 1 500,00 € » ; pointillés à remplir à la main si vide
+      var cxp = L + 10.5, cyp = py + 21.9, nbT = String(state.chequeNb || "").trim(), amT = fmtAmount(state.chequeAmt);
+      var seg = function (s, bold) { T(s, cxp, cyp, { size: 8.5, bold: !!bold, color: bold ? NAVY : DARK }); cxp += tw(s, 8.5, !!bold); };
+      var dots = function (wd) { drawC(NAVY); doc.setLineWidth(0.25); dash(true); doc.line(cxp, cyp + 0.4, cxp + wd, cyp + 0.4); dash(false); cxp += wd + 1; };
+      seg("Chèque — "); if (nbT) seg(nbT, true); else dots(7); seg(" chèque(s) de "); if (amT) seg(amT, true); else { dots(15); seg("€"); }
     }
-    var bx = R - 84, bw2 = 84, bhh = 30;
-    fillC(NAVY); doc.roundedRect(bx, yb, bw2, bhh, 2.5, "F");
-    drawC(ORANGE); doc.setLineWidth(0.9); doc.line(bx + 3, yb + 0.45, bx + bw2 - 3, yb + 0.45);
+    cb(L + 4, py + 28.6, state.credit); T("Crédit" + (state.credit ? " — " + (state.mens || "…") + " mensualité(s)" : ""), L + 10.5, py + 28.6, { size: 10.5 });
+    if (showAmt) {
+      var lbl = "Montant de la mensualité : ", amF = fmtAmount(amtTxt) || (amtTxt ? amtTxt + " €" : ""); T(lbl + amF, L + 4, py + 34.4, { bold: true, size: 9.5, color: NAVY });
+      if (!amF) { var lx = L + 4 + tw(lbl, 9.5, true); drawC(NAVY); doc.setLineWidth(0.25); doc.line(lx, py + 34.7, lx + 22, py + 34.7); T("€", lx + 23, py + 34.4, { bold: true, size: 9.5, color: NAVY }); }
+    }
+    var bx = R - 84, bw2 = 84, bhh = 28, ry = yb;
+    fillC([251, 243, 236]); doc.roundedRect(bx, ry - 0.6, bw2, 7.8, 1.5, "F");
+    cb(bx + 2.2, ry + 4.3, state.ambassadeur); T(AMB_LABEL, bx + 8.4, ry + 4.1, { bold: true, size: 7.6, color: NAVY });
+    pdfInfo.amBox = { x: bx + 2.2, y: ry + 0.9, w: 4.2 };
+    ry += 10.6;
+    if (tt.amb) {
+      T("Sous-total TTC", bx + 2, ry + 2.4, { size: 9.5, color: [102, 102, 102] }); T(eur(tt.sub), R, ry + 2.4, { size: 9.5, align: "right" });
+      T("Remise Ambassadeur - " + String(+(AMB_RATE * 100).toFixed(2)).replace(".", ",") + " %", bx + 2, ry + 7.6, { size: 9.5, color: [102, 102, 102] }); T("- " + eur(tt.remise), R, ry + 7.6, { bold: true, size: 9.5, color: ORANGE, align: "right" });
+      ry += 11.2;
+    }
+    fillC(NAVY); doc.roundedRect(bx, ry, bw2, bhh, 2.5, "F");
+    drawC(ORANGE); doc.setLineWidth(0.9); doc.line(bx + 3, ry + 0.45, bx + bw2 - 3, ry + 0.45);
     var cs2 = 1.2, lab = "TOTAL TTC", lw = tw(lab, 8.5, true) + (lab.length - 1) * cs2 / K;
-    T(lab, R - 6 - lw, yb + 10, { bold: true, size: 8.5, color: WHITE, cs: cs2 });
-    T(eur(tt.ttc), R - 6, yb + 23.5, { bold: true, size: 24, color: WHITE, align: "right" });
-    doc.setFont("helvetica", "normal"); doc.setFontSize(7);
-    doc.splitTextToSize(san("Pour accepter ce devis, signez-le avec ses conditions générales de vente en fin de document."), bw2).forEach(function (ln, i) { T(ln, bx, yb + bhh + 5 + i * 3.2, { size: 7, color: [136, 136, 136] }); });
+    T(lab, R - 6 - lw, ry + 9.5, { bold: true, size: 8.5, color: WHITE, cs: cs2 });
+    T(eur(tt.ttc), R - 6, ry + 22.5, { bold: true, size: 24, color: WHITE, align: "right" });
+    doc.setFont("helvetica", "normal"); doc.setFontSize(6.8);
+    doc.splitTextToSize(san("Pour accepter ce devis, signez-le avec ses conditions générales de vente en fin de document."), bw2).forEach(function (ln, i) { T(ln, bx, ry + bhh + 4.6 + i * 3.1, { size: 6.8, color: [136, 136, 136] }); });
     // signatures (cadre client : mention imprimée, sans ligne « Date : » manuscrite)
     var bw = 92;
     [[L, "Signature agent « À vos travaux »", stamp, true, true], [R - bw, "date et signature du client", sig, false, false]].forEach(function (b) {
@@ -501,8 +590,10 @@
     // ---------- Page 2 ----------
     doc.setPage(2);
     if (logo) doc.addImage(logo.data, "JPEG", L, 9, 14 * logo.ratio, 14);
-    T("Conditions générales de vente", L + 14 * (logo ? logo.ratio : 1.7) + 5, 19, { bold: true, size: 15, color: NAVY });
-    T($("s2-ref").textContent, R, 19, { size: 9, align: "right" });
+    var h2x = L + 14 * (logo ? logo.ratio : 1.7) + 5;
+    T("Conditions générales de vente", h2x, 16.5, { bold: true, size: 15, color: NAVY });
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+    T(doc.splitTextToSize(san($("s2-ref").textContent), R - h2x)[0] || "", h2x, 21.6, { size: 8.5, color: [90, 90, 90] });
     drawC(ORANGE); doc.setLineWidth(0.6); doc.line(L, 25, R, 25);
     // bordereau (mesure puis dessin)
     var BF = 7.2, BLH = 3.3, BW = W - 6, bwords = [];
@@ -530,7 +621,7 @@
     drawC([130, 130, 130]); doc.setLineWidth(0.25); doc.rect(L, bTop, W, bh);
     var yy = bTop + 4;
     flines.forEach(function (ls) { ls.forEach(function (ln) { drawRuns(T, ln.words, L + 3, yy, BF, BF * 0.3528 * 0.28); yy += BLH; }); yy += 1.4; });
-    pdfInfo = { cgvFontPt: Math.round(best.fs * 10) / 10, cols: best.pl.cols };
+    pdfInfo.cgvFontPt = Math.round(best.fs * 10) / 10; pdfInfo.cols = best.pl.cols;
   }
   var pdfInfo = {};
   // une seule opération texte par "série" de mots de même police (espacement des mots réglé par Tw)
@@ -540,7 +631,7 @@
       var j2 = i, b = ws[i].b, wsum = 0;
       while (j2 < ws.length && ws[j2].b === b) { wsum += ws[j2].w * fs / 10; j2++; }
       var n = j2 - i, txt = ws.slice(i, j2).map(function (w) { return w.t; }).join(" ");
-      T(txt, x, y, { size: fs, bold: b, ws: n > 1 ? gap * K - 0.278 * fs : 0 });
+      T(txt, x, y, { size: fs, bold: b, ws: n > 1 ? gap * K - (window.INTER ? window.INTER.reg.map[32][1] / window.INTER.upm : 0.278) * fs : 0 });
       x += wsum + gap * n; i = j2;
     }
   }
@@ -636,10 +727,18 @@
   $("mail-banner-close").addEventListener("click", function () { $("mail-banner").style.display = "none"; });
 
   // ===== Init =====
+  // Police Inter (OFL) embarquée : même fichier TTF pour l'écran/l'impression (@font-face) et pour le PDF (FontFile2)
+  (function () {
+    var F = window.INTER; if (!F) return;
+    var st = document.createElement("style");
+    st.textContent = ["reg:400", "bold:700"].map(function (p) { p = p.split(":"); return '@font-face{font-family:"InterDevis";font-style:normal;font-weight:' + p[1] + ';src:url(data:font/ttf;base64,' + F[p[0]].b64 + ') format("truetype")}'; }).join("");
+    document.head.appendChild(st);
+    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('400 10px "InterDevis"'), document.fonts.load('700 10px "InterDevis"')]).then(function () { fontsReady = true; render(); }, function () {});
+  })();
   buildScreen(); fillInputs(); bindAll(); sigInit(); render(); prepAssets(); updateShareStatus();
   (function () { var w = $("nojs-warning"); if (w) w.style.display = "none"; var v = $("app-version"); if (v) v.textContent = "Version " + BUILD; })();
   document.addEventListener("focusout", function () { syncFromForm(); render(); });
   window.addEventListener("load", render);
   window.addEventListener("resize", function () { if ($("sheetWrap").classList.contains("preview")) layoutPreview(); });
-  window.__devis = { build: BUILD, fileSync: freshFileSync, fresh: freshPdf, render: render, state: state, makePdf: makePdf, info: function () { return pdfInfo; } };
+  window.__devis = { build: BUILD, fileSync: freshFileSync, fresh: freshPdf, render: render, state: state, parse: parse, fmtAmount: fmtAmount, totals: totalsTTC, fonts: function () { return fontsReady; }, makePdf: makePdf, info: function () { return pdfInfo; } };
 })();

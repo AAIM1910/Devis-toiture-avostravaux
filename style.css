@@ -226,3 +226,55 @@ input,label,.sigbox{scroll-margin-bottom:110px;scroll-margin-top:20px}
 .s-sign-area.agent .s-stamp{height:24mm}
 @media print{.s-lots th,.s-br .s-total{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .check[hidden]{display:none}
+
+/* ===== v1.10 : police Inter (OFL, embarquée), page 1 qui occupe toute la hauteur A4, Ambassadeur, chèques ===== */
+body,button,input,textarea,select{font-family:"InterDevis",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.sheet{font-family:"InterDevis",Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
+#sheet{gap:0;--rp:1.4mm;--sh:40mm;--g1:4.5mm;--g2:5mm;--g3:2.5mm;--g4:5mm;--g5:5mm}
+#sheet .s-head{height:27.5mm;box-sizing:border-box;padding-bottom:0;flex:none}
+#sheet .s-client{margin-top:var(--g1);height:23mm;box-sizing:border-box;align-content:space-evenly;padding:0 4mm;flex:none}
+#sheet .s-dtitle{margin-top:var(--g2);height:11.5mm;box-sizing:border-box;flex:none}
+#sheet .s-lots{margin-top:var(--g3);flex:none}
+#sheet .s-lots th{height:9mm;padding-top:0;padding-bottom:0}
+#sheet .s-lots th.c-lot,#sheet .s-lots td.c-lot{width:11mm}
+#sheet .s-lots th:nth-child(3){width:20mm}
+#sheet .s-lots th:nth-child(4){width:29mm}
+#sheet .s-lots th:nth-child(5){width:26mm}
+#sheet .s-lots td,#sheet .s-lots th{white-space:nowrap}
+#sheet .s-lots td.l{white-space:normal}
+#sheet .s-sign-area.agent .s-stamp{height:min(26mm,calc(var(--sh) - 18.5mm))}
+#sheet .s-lots td{padding-top:var(--rp);padding-bottom:var(--rp)}
+#sheet .s-lots .dn{font-size:9.5pt;line-height:4.1mm}
+#sheet .s-lots .dd{font-size:7.2pt;line-height:3mm;margin-top:0}
+#sheet .s-bottom{margin-top:var(--g4);gap:4mm}
+#sheet .s-bl{gap:0}
+#sheet .s-ht{height:12mm;box-sizing:border-box;padding:0 2mm;line-height:5.2mm}
+#sheet .s-bl .s-pay{height:37mm;box-sizing:border-box;padding:1.5mm 4mm;line-height:1.4;display:flex;flex-direction:column;justify-content:space-between}
+#sheet .s-pay .s-cheque-mod{margin:0;font-size:7.5pt;line-height:1.1}
+#sheet .s-cheque-det{font-size:8.5pt;padding-left:6.2mm;line-height:1.2;white-space:nowrap}
+#sheet .s-cheque-det b{color:var(--navy)}
+#sheet .s-cheque-det .blank-line{width:15mm;height:2.6mm}
+#sheet .s-cheque-det .blank-line.short{width:7mm}
+#sheet .s-br{gap:0}
+#sheet .s-amb{display:flex;align-items:center;gap:2mm;background:#fbf3ec;border-radius:1.5mm;padding:0 2.2mm;height:7.8mm;box-sizing:border-box;font-size:7.6pt;color:var(--navy);white-space:nowrap;margin-bottom:2.8mm}
+#sheet .s-amb .cb{margin:0;vertical-align:0;flex:none}
+#sheet .s-remise{font-size:9.5pt;padding-left:2mm;margin-bottom:1.2mm}
+#sheet .s-remise div{display:flex;justify-content:space-between;line-height:5mm}
+#sheet .s-remise span{color:#666}
+#sheet .s-remise b{font-weight:600;font-variant-numeric:tabular-nums}
+#sheet .s-remise b.rem{color:#e2691f;font-weight:700}
+#sheet .s-br .s-total{height:28mm;box-sizing:border-box;justify-content:center}
+#sheet .s-note{margin-top:1.8mm}
+#sheet .s-signs{margin-top:var(--g5)}
+#sheet .s-sign{height:var(--sh);box-sizing:border-box}
+.cb.on::after{content:none}
+.cb.on{background:linear-gradient(to top right,transparent calc(50% - .3mm),#111 calc(50% - .3mm),#111 calc(50% + .3mm),transparent calc(50% + .3mm)),linear-gradient(to bottom right,transparent calc(50% - .3mm),#111 calc(50% - .3mm),#111 calc(50% + .3mm),transparent calc(50% + .3mm));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.amb-check{margin:0 0 4px;padding:10px 12px;background:#fbf3ec;border-radius:10px;font-size:15px;color:var(--navy);align-items:flex-start}
+.amb-check input{margin-top:2px;flex:none}
+.amb-note{margin:0 0 8px;color:#e2691f;font-weight:700;font-size:14px;min-height:0}
+.amb-note:empty{display:none}
+#cheque-wrap{margin:0 0 8px 0}
+.s2-head{display:grid;grid-template-columns:auto 1fr;column-gap:5mm;align-items:center}
+.s2-logo{grid-row:1/3}
+.s2-title{flex:none}
+.s2-ref{text-align:left;font-size:8.5pt;color:#5a5a5a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

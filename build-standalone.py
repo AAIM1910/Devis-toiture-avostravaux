@@ -13,8 +13,8 @@ if ncss != 1:
     sys.exit("CSS link not replaced")
 for f, m in [("logo.jpg", "image/jpeg"), ("tampon.jpg", "image/jpeg")]:
     h = h.replace('src="%s"' % f, 'src="%s"' % b64(f, m))
-for s in ["mini-pdf.js", "cgv.js", "app.js"]:
-    js = run([BIN + "/terser", "--compress", "--mangle"], open(s).read()) if s != "cgv.js" else open(s).read().split("\n", 1)[-1]
+for s in ["fonts.js", "mini-pdf.js", "cgv.js", "app.js"]:
+    js = open(s).read() if s == "fonts.js" else (run([BIN + "/terser", "--compress", "--mangle"], open(s).read()) if s != "cgv.js" else open(s).read().split("\n", 1)[-1])
     tag = "<script>" + js.replace("</script>", "<\\/script>") + "</script>"
     h, n = re.subn(r'<script src="%s(?:\?v=[^"]*)?"></script>' % re.escape(s), lambda _, t=tag: t, h, count=1)
     if n != 1:

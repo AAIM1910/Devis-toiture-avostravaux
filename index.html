@@ -8,7 +8,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>Devis toiture</title>
-<link rel="stylesheet" href="style.css?v=426521b239">
+<link rel="stylesheet" href="style.css?v=b9ac8db1c1">
 </head>
 <body>
 
@@ -43,7 +43,9 @@
     </section>
 
     <section class="card total-card">
-      <div class="total-row"><span>Total</span><strong id="total-screen">0,00 €</strong></div>
+      <label class="check amb-check"><input type="checkbox" id="f-amb"> <span><b>AMBASSADEUR (référencer 3 contacts) : - 5 %</b></span></label>
+      <p class="amb-note" id="amb-note"></p>
+      <div class="total-row"><span>Total TTC</span><strong id="total-screen">0,00 €</strong></div>
     </section>
 
     <section class="card">
@@ -55,8 +57,9 @@
       <h2>Mode de règlement</h2>
       <label class="check"><input type="checkbox" id="f-cheque"> Chèque</label>
       <p class="cheque-mod">modalité règlement par chèque</p>
+      <div id="cheque-wrap" style="display:none" class="grid2"><label>Nombre de chèques<input id="f-cheque-nb" type="text" inputmode="numeric" autocomplete="off" placeholder="ex. 3"></label><label>Montant par chèque (€)<input id="f-cheque-amt" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1 500,00"></label></div>
       <label class="check"><input type="checkbox" id="f-credit"> Crédit</label>
-      <div id="mens-wrap" style="display:none"><label>Nombre de mensualités<input id="f-mens" type="text" inputmode="numeric" placeholder="ex. 12"></label><div id="mens-amount-wrap" style="display:none"><label>Montant de la mensualité (€)<input id="f-mens-amt" type="text" inputmode="decimal" placeholder="ex. 1 150"></label></div></div>
+      <div id="mens-wrap" style="display:none"><label>Nombre de mensualités<input id="f-mens" type="text" inputmode="numeric" placeholder="ex. 12"></label><div id="mens-amount-wrap" style="display:none"><label>Montant de la mensualité (€)<input id="f-mens-amt" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 1 150,50"></label></div></div>
     </section>
 
     <section class="card">
@@ -80,7 +83,7 @@
       <p class="muted small" id="share-status"></p>
       <button class="btn danger" id="b-reset" type="button">Nouveau devis (tout effacer)</button>
     </section>
-    <p class="muted small app-version" id="app-version">Version 2026-12-06 20:32 · v1.9</p>
+    <p class="muted small app-version" id="app-version">Version 2026-12-06 21:30 · v1.10</p>
     <div style="height:90px"></div>
   </main>
 
@@ -127,11 +130,14 @@
           <div class="s-pay-title">Mode de règlement</div>
           <div><span class="cb" id="s-cb-cheque"></span> Chèque</div>
           <div class="s-cheque-mod">modalité règlement par chèque</div>
+          <div id="s-cheque-det" class="s-cheque-det" style="display:none"></div>
           <div><span class="cb" id="s-cb-credit"></span> Crédit<span id="s-mens"></span></div>
           <div id="s-mens-amt" class="s-mens-amt" style="display:none"></div>
         </div>
       </div>
       <div class="s-br">
+        <div class="s-amb"><span class="cb" id="s-cb-amb"></span><b id="s-amb-label"></b></div>
+        <div class="s-remise" id="s-remise" style="display:none"><div><span>Sous-total TTC</span><b id="s-sub"></b></div><div><span id="s-rem-l"></span><b class="rem" id="s-rem"></b></div></div>
         <div class="s-total"><span>Total TTC</span><strong id="s-total"></strong></div>
         <div class="s-note">Pour accepter ce devis, signez-le avec ses conditions générales de vente en fin de document.</div>
       </div>
@@ -163,8 +169,9 @@
   </div>
 </div>
 
-<script src="mini-pdf.js?v=0f218b9635"></script>
+<script src="fonts.js?v=dd00287e23"></script>
+<script src="mini-pdf.js?v=7ebb422dae"></script>
 <script src="cgv.js?v=368c0ec252"></script>
-<script src="app.js?v=fb2e860dc2"></script>
+<script src="app.js?v=ce77fd0f7b"></script>
 </body>
 </html>

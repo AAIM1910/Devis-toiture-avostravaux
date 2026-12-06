@@ -6,7 +6,7 @@
   function enc(s) { var o = ""; for (var i = 0; i < s.length; i++) o += String.fromCharCode(code(s.charAt(i))); return o; }
   function esc(s) { return s.replace(/([\\()])/g, "\\$1"); }
   function f(n) { return (Math.round(n * 100) / 100).toString(); }
-  function MiniPDF() { this.pages = []; this.cur = null; this.bold = false; this.size = 10; this.tc = [0, 0, 0]; this.fc = [0, 0, 0]; this.dc = [0, 0, 0]; this.lw = 0.2; this.dash = ""; this.imgs = []; }
+  function MiniPDF() { this.pages = []; this.cur = null; this.bold = false; this.size = 10; this.tc = [0, 0, 0]; this.fc = [0, 0, 0]; this.dc = [0, 0, 0]; this.lw = 0.2; this.dash = ""; this.imgs = []; this.ft = null; this.used = { reg: {}, bold: {} }; }
   var P = MiniPDF.prototype;
   P.addPage = function () { this.pages.push([]); this.cur = this.pages.length - 1; };
   P.setPage = function (n) { this.cur = n - 1; };
@@ -17,7 +17,13 @@
   P.setDrawColor = function (r, g, b) { this.dc = [r, g, b]; };
   P.setLineWidth = function (w) { this.lw = w; };
   P.setLineDashPattern = function (a) { this.dash = a && a.length ? "[" + a.map(function (v) { return f(v * K); }).join(" ") + "] 0 d" : "[] 0 d"; };
-  P.getTextWidth = function (s) { var t = this.bold ? WB : WH, w = 0; for (var i = 0; i < s.length; i++) { var c = code(s.charAt(i)); w += (c >= 32 ? t[c - 32] : 0); } return w * this.size / 1000 / K; };
+  // Polices TrueType embarquées (Inter, sous-ensemble) : F = window.INTER ; sinon retour à Helvetica standard
+  P.useFonts = function (F) { this.ft = F && F.reg && F.bold ? F : null; };
+  P._fk = function () { return this.bold ? "bold" : "reg"; };
+  P._g = function (ch) { var m = this.ft[this._fk()].map, e = m[ch.charCodeAt(0)]; return e || m[63] || [0, 0]; };
+  P.getTextWidth = function (s) {
+    if (this.ft) { var u = 0; for (var k = 0; k < s.length; k++) u += this._g(s.charAt(k))[1]; return u / this.ft.upm * this.size / K; }
+    var t = this.bold ? WB : WH, w = 0; for (var i = 0; i < s.length; i++) { var c = code(s.charAt(i)); w += (c >= 32 ? t[c - 32] : 0); } return w * this.size / 1000 / K; };
   P.splitTextToSize = function (s, maxw) {
     var words = s.split(/\s+/).filter(Boolean), lines = [], cur = "", self = this;
     words.forEach(function (w) { var t = cur ? cur + " " + w : w; if (cur && self.getTextWidth(t) > maxw) { lines.push(cur); cur = w; } else cur = t; });
@@ -26,8 +32,20 @@
   var rg = function (c) { return f(c[0] / 255) + " " + f(c[1] / 255) + " " + f(c[2] / 255); };
   P._o = function (s) { this.pages[this.cur].push(s); };
   P.text = function (s, x, y, o) {
-    var w = (o && o.align === "right") ? this.getTextWidth(s) : 0;
-    this._o("BT /" + (this.bold ? "F2" : "F1") + " " + f(this.size) + " Tf " + rg(this.tc) + " rg " + f((o && o.ws) || 0) + " Tw " + f((o && o.cs) || 0) + " Tc " + f((x - w) * K) + " " + f(841.89 - y * K) + " Td (" + esc(enc(s)) + ") Tj ET");
+    var w = (o && o.align === "right") ? this.getTextWidth(s) : 0, cs = (o && o.cs) || 0, ws = (o && o.ws) || 0, head, body, fs = f(this.size);
+    if (cs && w) w += (s.length - 1) * cs / K;
+    if (this.ft) {
+      var self = this, used = this.used[this._fk()], hex = function (t) { var h = ""; for (var i = 0; i < t.length; i++) { var g = self._g(t.charAt(i)), n = g[0], c = t.charCodeAt(i); used[n] = c; h += ("0000" + n.toString(16)).slice(-4); } return "<" + h + ">"; };
+      if (ws && s.indexOf(" ") >= 0) { // Tw ne s'applique pas aux polices à codes 16 bits : ajustement des espaces via TJ
+        var parts = s.split(" "), adj = f(-ws * 1000 / this.size), arr = [];
+        parts.forEach(function (p, i) { if (i) arr.push(hex(" ")); if (p) arr.push(hex(p)); if (i < parts.length - 1) arr.push(adj); });
+        body = "[" + arr.join(" ") + "] TJ";
+      } else body = hex(s) + " Tj";
+      head = "BT /" + (this.bold ? "F2" : "F1") + " " + fs + " Tf " + rg(this.tc) + " rg " + f(cs) + " Tc " + f((x - w) * K) + " " + f(841.89 - y * K) + " Td ";
+      this._o(head + body + " ET");
+      return;
+    }
+    this._o("BT /" + (this.bold ? "F2" : "F1") + " " + fs + " Tf " + rg(this.tc) + " rg " + f(ws) + " Tw " + f(cs) + " Tc " + f((x - w) * K) + " " + f(841.89 - y * K) + " Td (" + esc(enc(s)) + ") Tj ET");
   };
   P._stroke = function () { return f(this.lw * K) + " w " + rg(this.dc) + " RG " + (this.dash || "[] 0 d"); };
   P.line = function (x1, y1, x2, y2) { this._o(this._stroke() + " " + f(x1 * K) + " " + f(841.89 - y1 * K) + " m " + f(x2 * K) + " " + f(841.89 - y2 * K) + " l S"); };
@@ -54,18 +72,39 @@
   };
   function bytes(s) { var u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; }
   // Sortie SYNCHRONE (aucune attente : indispensable pour appeler navigator.share dans le geste de l'utilisateur sur iPhone)
+  function b64bytes(b) { var bin = atob(b), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
   P.output = function () {
-    var self = this, parts = [], offs = [], len = 0;
+    var self = this, parts = [], offs = [], len = 0, ft = this.ft;
     var push = function (s) { var u = typeof s === "string" ? bytes(s) : s; parts.push(u); len += u.length; };
     var obj = function (n, body) { offs[n] = len; push(n + " 0 obj\n"); push(body); push("\nendobj\n"); };
     var np = this.pages.length, ni = this.imgs.length, imgBase = 5 + 2 * np, kids = [], xo = "", p, i;
     push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
     for (i = 0; i < ni; i++) xo += "/Im" + (i + 1) + " " + (imgBase + i) + " 0 R ";
+    var infoN = imgBase + ni, nxt = infoN + 1, fontObjs = [];
     obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
     for (p = 0; p < np; p++) kids.push((5 + 2 * p) + " 0 R");
     obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + np + " >>");
-    obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
-    obj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    if (ft) {
+      ["reg", "bold"].forEach(function (k, idx) {
+        var base = nxt; nxt += 4; // CIDFont, FontDescriptor, FontFile2, ToUnicode
+        var name = "Inter-" + (k === "reg" ? "Regular" : "Bold"), sc = 1000 / ft.upm, used = self.used[k], gids = Object.keys(used).map(Number).sort(function (a, b) { return a - b; });
+        var adv = {}; Object.keys(ft[k].map).forEach(function (cp) { adv[ft[k].map[cp][0]] = ft[k].map[cp][1]; });
+        obj(3 + idx, "<< /Type /Font /Subtype /Type0 /BaseFont /" + name + " /Encoding /Identity-H /DescendantFonts [" + base + " 0 R] /ToUnicode " + (base + 3) + " 0 R >>");
+        obj(base, "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /" + name + " /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor " + (base + 1) + " 0 R /DW 600 /W [" + gids.map(function (g) { return g + " [" + Math.round((adv[g] || 0) * sc) + "]"; }).join(" ") + "] /CIDToGIDMap /Identity >>");
+        obj(base + 1, "<< /Type /FontDescriptor /FontName /" + name + " /Flags 32 /FontBBox [" + ft.bbox.map(function (v) { return Math.round(v * sc); }).join(" ") + "] /ItalicAngle 0 /Ascent " + Math.round(ft.asc * sc) + " /Descent " + Math.round(ft.desc * sc) + " /CapHeight " + Math.round(ft.cap * sc) + " /StemV " + (k === "reg" ? 80 : 130) + " /FontFile2 " + (base + 2) + " 0 R >>");
+        var raw = b64bytes(ft[k].b64);
+        offs[base + 2] = len; push((base + 2) + " 0 obj\n<< /Length " + raw.length + " /Length1 " + raw.length + " >>\nstream\n"); push(raw); push("\nendstream\nendobj\n");
+        var chunks = [], cur = [];
+        gids.forEach(function (g) { var cp = used[g]; cur.push("<" + ("0000" + g.toString(16)).slice(-4) + "> <" + ("0000" + cp.toString(16)).slice(-4) + ">"); if (cur.length === 100) { chunks.push(cur); cur = []; } });
+        if (cur.length) chunks.push(cur);
+        var cm = "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n" +
+          chunks.map(function (c) { return c.length + " beginbfchar\n" + c.join("\n") + "\nendbfchar\n"; }).join("") + "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend";
+        obj(base + 3, "<< /Length " + cm.length + " >>\nstream\n" + cm + "\nendstream");
+      });
+    } else {
+      obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+      obj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    }
     for (p = 0; p < np; p++) {
       obj(5 + 2 * p, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /CropBox [0 0 595.28 841.89] /Rotate 0 /Resources << /ProcSet [/PDF /Text /ImageC] /Font << /F1 3 0 R /F2 4 0 R >> /XObject << " + xo + ">> >> /Contents " + (6 + 2 * p) + " 0 R >>");
       var data = bytes(this.pages[p].join("\n"));
@@ -75,9 +114,9 @@
       var n = imgBase + k; offs[n] = len;
       push(n + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + im.W + " /Height " + im.H + " /ColorSpace /" + (im.comp === 1 ? "DeviceGray" : "DeviceRGB") + " /BitsPerComponent 8 /Filter /DCTDecode /Length " + im.bin.length + " >>\nstream\n"); push(bytes(im.bin)); push("\nendstream\nendobj\n");
     });
-    var infoN = imgBase + ni, pdfStr = function (t) { return "(" + String(t || "").replace(/[^\x20-\x7e]/g, "").replace(/([()\\])/g, "\\$1") + ")"; };
+    var pdfStr = function (t) { return "(" + String(t || "").replace(/[^\x20-\x7e]/g, "").replace(/([()\\])/g, "\\$1") + ")"; };
     obj(infoN, "<< /Title " + pdfStr(this.title || "Devis toiture") + " /Producer (Devis toiture) /Creator (Devis toiture) >>");
-    var total = infoN + 1, xref = len, idh = ""; for (var h = 0; h < 32; h++) idh += "0123456789abcdef".charAt(Math.floor(Math.random() * 16));
+    var total = nxt, xref = len, idh = ""; for (var h = 0; h < 32; h++) idh += "0123456789abcdef".charAt(Math.floor(Math.random() * 16));
     push("xref\n0 " + total + "\n0000000000 65535 f \n");
     for (var q = 1; q < total; q++) push(String(offs[q]).padStart(10, "0") + " 00000 n \n");
     push("trailer\n<< /Size " + total + " /Root 1 0 R /Info " + infoN + " 0 R /ID [<" + idh + "> <" + idh + ">] >>\nstartxref\n" + xref + "\n%%EOF");
