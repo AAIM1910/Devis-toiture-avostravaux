@@ -186,3 +186,7 @@ input,label,.sigbox{scroll-margin-bottom:110px;scroll-margin-top:20px}
 
 .cheque-mod{margin:0 0 10px 28px;font-size:13px;color:#5b6675;font-weight:500}
 .s-cheque-mod{font-size:7.5pt;color:#333;padding-left:6.2mm;line-height:1.2;margin:0 0 0.8mm}
+
+.nojs-warning{background:#fff3cd;border:2px solid #e0a800;color:#4a3a00;border-radius:10px;padding:12px 14px;margin:8px;font-weight:600;font-size:15px}
+.app-version{text-align:center;margin:14px 0 0}
+@media print{.nojs-warning,.app-version{display:none!important}}

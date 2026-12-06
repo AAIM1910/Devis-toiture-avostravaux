@@ -36,6 +36,19 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved) Object.assign(state, saved); } catch (e) {}
   var save = function () { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
+  var BUILD = "2026-12-06 09:10 · v1.6";
+  function formIsEmpty() {
+    syncFromForm();
+    var anyQty = LINES.some(function (l) { return l.type === "qty" && parse(state.qty[l.id]) > 0; });
+    return !String(state.nom).trim() && !String(state.adresse).trim() && !anyQty;
+  }
+  // true = on bloque (formulaire vide) ; "force" permet de continuer volontairement
+  function guardEmpty(label, again) {
+    if (!formIsEmpty()) return false;
+    showBanner("Le formulaire semble vide (aucun nom, adresse ni quantité détectés). Remplissez-le avant de " + label + ". [version " + BUILD + "]", "Continuer quand même", function () { $("mail-banner").style.display = "none"; again(); });
+    return true;
+  }
+
   function toast(msg, ms) { var t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, ms || 3500); }
 
   // ===== Calcul =====
@@ -192,11 +205,11 @@
       state = { nom: "", tel: "", adresse: "", email: "", date: todayISO(), ref: "", hidezero: true, qty: {}, chauffe: false, sig: "", sigClient: "", sigClientC: "", cheque: false, credit: false, mens: "", mensAmt: "" };
       save(); fillInputs(); pads.forEach(function (p) { p.clear(true); }); render(); window.scrollTo(0, 0);
     });
-    $("b-preview").addEventListener("click", openPreview);
+    $("b-preview").addEventListener("click", function () { openPreview(); });
     $("b-closeprev").addEventListener("click", closePreview);
     $("b-prev-print").addEventListener("click", printVisibleDevis);
-    $("b-print").addEventListener("click", doPrint);
-    $("b-pdf").addEventListener("click", function () { try { var f = freshFileSync(); download(f, f.name); showBanner("PDF téléchargé : " + f.name + ". C’est ce fichier (nom et heure ci-dessus) qu’il faut choisir pour l’envoyer."); } catch (e) { console.error(e); showBanner("Erreur PDF : " + (e && e.name) + " — " + (e && e.message) + ". " + diag() + " Utilisez « Imprimer » puis « Enregistrer en PDF »."); } });
+    $("b-print").addEventListener("click", function () { doPrint(); });
+    $("b-pdf").addEventListener("click", function pdfClick(ev) { if (ev !== "force" && guardEmpty("le télécharger", function () { pdfClick("force"); })) return; try { var f = freshFileSync(); download(f, f.name); showBanner("PDF téléchargé : " + f.name + ". C’est ce fichier (nom et heure ci-dessus) qu’il faut choisir pour l’envoyer."); } catch (e) { console.error(e); showBanner("Erreur PDF : " + (e && e.name) + " — " + (e && e.message) + ". " + diag() + " Utilisez « Imprimer » puis « Enregistrer en PDF »."); } });
     $("b-mail").addEventListener("click", function () { withBusy($("b-mail"), sendMail); });
   }
 
@@ -240,6 +253,7 @@
   function openPreview() {
     syncFromForm();
     render();
+    if (formIsEmpty()) showBanner("Le formulaire semble vide : l’aperçu montre un devis sans valeurs. Fermez l’aperçu et remplissez le formulaire. [version " + BUILD + "]");
     previewScrollY = window.scrollY || window.pageYOffset || 0;
     var w = $("sheetWrap");
     w.classList.add("preview");
@@ -273,7 +287,8 @@
     return /iP(hone|ad|od)/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   }
   // Imprimer : d'abord AFFICHER le devis à jour (nouvel onglet PDF, ou aperçu sur iPhone). Jamais d'impression à l'aveugle.
-  function doPrint() {
+  function doPrint(force) {
+    if (force !== true && guardEmpty("l’imprimer", function () { doPrint(true); })) return;
     var w = null;
     if (!isIosLike()) {
       try { w = window.open("about:blank", "_blank"); } catch (e) { w = null; }
@@ -522,7 +537,7 @@
   function dummyFile() { try { return new File(["%PDF"], "devis.pdf", { type: "application/pdf" }); } catch (e) { return null; } }
   // N'envoie JAMAIS la page, l'URL ou une impression : uniquement le fichier PDF du devis (2 pages)
   function canShareFile(file) { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { return false; } }
-  function diag() { return "[" + location.protocol + " · contexte sécurisé : " + (window.isSecureContext ? "oui" : "non") + " · share : " + (navigator.share ? "oui" : "non") + " · canShare : " + (navigator.canShare ? "oui" : "non") + "]"; }
+  function diag() { return "[version " + BUILD + " · " + location.protocol + " · contexte sécurisé : " + (window.isSecureContext ? "oui" : "non") + " · share : " + (navigator.share ? "oui" : "non") + " · canShare : " + (navigator.canShare ? "oui" : "non") + "]"; }
   function subjectLine() { return "Devis toiture" + (state.nom ? " – " + state.nom : "") + (state.ref ? " (" + state.ref + ")" : ""); }
   function openMail(file, emailOk, email) {
     var body = "Bonjour" + (state.nom ? " " + state.nom : "") + ",\n\nVeuillez trouver ci-joint votre devis de rénovation de toiture.\n\nCordialement,\n" + COMPANY.nom + "\nTél. " + COMPANY.tel + "\n" + COMPANY.email;
@@ -534,7 +549,8 @@
     el.innerHTML = ok ? "Partage direct (WhatsApp, Mail…) : <b>disponible ✓</b>" : "Partage direct : <b>non disponible ici</b> (ouvre l’application depuis son lien web https, ou utilise « Télécharger le PDF » puis partage le fichier depuis l’app Fichiers).";
   }
   var warnedEmail = null;
-  function sendMail() {
+  function sendMail(force) {
+    if (force !== true && guardEmpty("l’envoyer", function () { sendMail(true); })) return;
     var email = (state.email || "").trim(), emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
     if (!emailOk && warnedEmail !== email) {
       warnedEmail = email;
@@ -559,7 +575,9 @@
 
   // ===== Init =====
   buildScreen(); fillInputs(); bindAll(); sigInit(); render(); prepAssets(); updateShareStatus();
+  (function () { var w = $("nojs-warning"); if (w) w.style.display = "none"; var v = $("app-version"); if (v) v.textContent = "Version " + BUILD; })();
+  document.addEventListener("focusout", function () { syncFromForm(); render(); });
   window.addEventListener("load", render);
   window.addEventListener("resize", function () { if ($("sheetWrap").classList.contains("preview")) layoutPreview(); });
-  window.__devis = { fileSync: freshFileSync, fresh: freshPdf, render: render, state: state, makePdf: makePdf, info: function () { return pdfInfo; } };
+  window.__devis = { build: BUILD, fileSync: freshFileSync, fresh: freshPdf, render: render, state: state, makePdf: makePdf, info: function () { return pdfInfo; } };
 })();
