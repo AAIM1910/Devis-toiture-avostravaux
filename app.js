@@ -36,7 +36,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved) Object.assign(state, saved); } catch (e) {}
   var save = function () { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
-  var BUILD = "2026-12-06 09:10 · v1.6";
+  var BUILD = "2026-12-06 09:30 · v1.7";
   function formIsEmpty() {
     syncFromForm();
     var anyQty = LINES.some(function (l) { return l.type === "qty" && parse(state.qty[l.id]) > 0; });
@@ -354,7 +354,7 @@
     var stamp = assets.stamp || toJpeg($("s-sigimg-stamp"), 733, 0.85);
     var sig = null;
     if (state.sigClientC) sig = (assets.sigSrc === state.sigClientC && assets.sig) || toJpeg($("s-sig-client"), 700, 0.9);
-    var doc = new window.MiniPDF(); drawPdf(doc, rows, total, logo, stamp, sig); return doc.output();
+    var doc = new window.MiniPDF(); doc.title = "Devis toiture" + (state.nom ? " - " + state.nom : ""); drawPdf(doc, rows, total, logo, stamp, sig); return doc.output();
   }
   function makePdf() { return Promise.resolve(makePdfSync()); }
   var lastDoc = null;

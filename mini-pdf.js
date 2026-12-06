@@ -67,7 +67,7 @@
     obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     obj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
     for (p = 0; p < np; p++) {
-      obj(5 + 2 * p, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << " + xo + ">> >> /Contents " + (6 + 2 * p) + " 0 R >>");
+      obj(5 + 2 * p, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /CropBox [0 0 595.28 841.89] /Rotate 0 /Resources << /ProcSet [/PDF /Text /ImageC] /Font << /F1 3 0 R /F2 4 0 R >> /XObject << " + xo + ">> >> /Contents " + (6 + 2 * p) + " 0 R >>");
       var data = bytes(this.pages[p].join("\n"));
       offs[6 + 2 * p] = len; push((6 + 2 * p) + " 0 obj\n<< /Length " + data.length + " >>\nstream\n"); push(data); push("\nendstream\nendobj\n");
     }
@@ -75,10 +75,12 @@
       var n = imgBase + k; offs[n] = len;
       push(n + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + im.W + " /Height " + im.H + " /ColorSpace /" + (im.comp === 1 ? "DeviceGray" : "DeviceRGB") + " /BitsPerComponent 8 /Filter /DCTDecode /Length " + im.bin.length + " >>\nstream\n"); push(bytes(im.bin)); push("\nendstream\nendobj\n");
     });
-    var total = imgBase + ni, xref = len;
+    var infoN = imgBase + ni, pdfStr = function (t) { return "(" + String(t || "").replace(/[^\x20-\x7e]/g, "").replace(/([()\\])/g, "\\$1") + ")"; };
+    obj(infoN, "<< /Title " + pdfStr(this.title || "Devis toiture") + " /Producer (Devis toiture) /Creator (Devis toiture) >>");
+    var total = infoN + 1, xref = len, idh = ""; for (var h = 0; h < 32; h++) idh += "0123456789abcdef".charAt(Math.floor(Math.random() * 16));
     push("xref\n0 " + total + "\n0000000000 65535 f \n");
     for (var q = 1; q < total; q++) push(String(offs[q]).padStart(10, "0") + " 00000 n \n");
-    push("trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF");
+    push("trailer\n<< /Size " + total + " /Root 1 0 R /Info " + infoN + " 0 R /ID [<" + idh + "> <" + idh + ">] >>\nstartxref\n" + xref + "\n%%EOF");
     return new Blob(parts, { type: "application/pdf" });
   };
   window.MiniPDF = MiniPDF;
