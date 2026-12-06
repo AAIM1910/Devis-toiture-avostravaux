@@ -192,3 +192,37 @@ input,label,.sigbox{scroll-margin-bottom:110px;scroll-margin-top:20px}
 @media print{.nojs-warning,.app-version{display:none!important}}
 
 .recap .inclus{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:#e8eef6;color:var(--navy);font-size:12px;font-weight:700;letter-spacing:.02em}
+
+/* ===== v1.9 : page 1 « Devis chiffré » (lots, TVA, total TTC) ===== */
+.sheet{--navy:#3a2a22}
+.sheet .s-devis{font-size:26pt}
+.s-dtitle{margin-top:1mm}
+.s-dt1{font-size:15pt;font-weight:700;color:var(--navy);line-height:1.15}
+.s-dt2{font-size:8.5pt;color:#777;margin-top:0.8mm}
+.s-lots{table-layout:fixed;width:100%;font-size:10pt}
+.s-lots th{background:#3a2a22;color:#fff;font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.12em;padding:2.4mm 2.5mm;text-align:right}
+.s-lots th.l{text-align:left}
+.s-lots th.c-lot,.s-lots td.c-lot{width:12mm;text-align:left;padding-left:3mm}
+.s-lots th:nth-child(3){width:22mm}.s-lots th:nth-child(4){width:26mm}.s-lots th:nth-child(5){width:28mm}
+.s-lots td{padding:1.9mm 2.5mm;border-bottom:0.25mm solid #e0e0e0;vertical-align:middle;text-align:right;font-size:10pt}
+.s-lots td.l{text-align:left}
+.s-lots td.c-lot{color:#e2691f;font-weight:700;font-size:11pt}
+.s-lots .dn{font-weight:700;color:#111;font-size:9.5pt;line-height:1.2}
+.s-lots .dd{color:#777;font-size:7.5pt;line-height:1.25;margin-top:0.5mm}
+.s-lots .incl{color:#e2691f;font-weight:700}
+.s-bottom{display:flex;justify-content:space-between;align-items:flex-start;gap:4mm;flex:none;margin-top:1mm}
+.s-bl{display:flex;flex-direction:column;gap:2mm}
+.s-ht{width:74mm;font-size:10pt;line-height:1.5}
+.s-ht div{display:flex;justify-content:space-between}
+.s-ht span{color:#666}
+.s-ht b{font-weight:600;font-variant-numeric:tabular-nums}
+.s-bl .s-pay{min-width:74mm;font-size:10pt;line-height:1.5;padding:1.6mm 4mm}
+.s-br{width:84mm;display:flex;flex-direction:column;gap:2mm}
+.s-br .s-total{background:#3a2a22;border-radius:2.5mm;border-top:0.9mm solid #e2691f;color:#fff;min-width:0;padding:3mm 6mm;align-items:flex-end}
+.s-br .s-total span{color:#fff;font-size:8.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.14em}
+.s-br .s-total strong{color:#fff;font-size:24pt;line-height:1.15}
+.s-note{font-size:7pt;color:#888;line-height:1.3}
+.s-sign{height:44mm}
+.s-sign-area.agent .s-stamp{height:24mm}
+@media print{.s-lots th,.s-br .s-total{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.check[hidden]{display:none}

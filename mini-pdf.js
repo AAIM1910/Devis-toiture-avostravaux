@@ -27,7 +27,7 @@
   P._o = function (s) { this.pages[this.cur].push(s); };
   P.text = function (s, x, y, o) {
     var w = (o && o.align === "right") ? this.getTextWidth(s) : 0;
-    this._o("BT /" + (this.bold ? "F2" : "F1") + " " + f(this.size) + " Tf " + rg(this.tc) + " rg " + f((o && o.ws) || 0) + " Tw " + f((x - w) * K) + " " + f(841.89 - y * K) + " Td (" + esc(enc(s)) + ") Tj ET");
+    this._o("BT /" + (this.bold ? "F2" : "F1") + " " + f(this.size) + " Tf " + rg(this.tc) + " rg " + f((o && o.ws) || 0) + " Tw " + f((o && o.cs) || 0) + " Tc " + f((x - w) * K) + " " + f(841.89 - y * K) + " Td (" + esc(enc(s)) + ") Tj ET");
   };
   P._stroke = function () { return f(this.lw * K) + " w " + rg(this.dc) + " RG " + (this.dash || "[] 0 d"); };
   P.line = function (x1, y1, x2, y2) { this._o(this._stroke() + " " + f(x1 * K) + " " + f(841.89 - y1 * K) + " m " + f(x2 * K) + " " + f(841.89 - y2 * K) + " l S"); };
@@ -35,11 +35,11 @@
     var p = f(x * K) + " " + f(841.89 - (y + h) * K) + " " + f(w * K) + " " + f(h * K) + " re";
     if (st === "F") this._o(rg(this.fc) + " rg " + p + " f"); else this._o(this._stroke() + " " + p + " S");
   };
-  P.roundedRect = function (x, y, w, h, r) {
+  P.roundedRect = function (x, y, w, h, r, st) {
     var X = x * K, Y = 841.89 - (y + h) * K, W = w * K, H = h * K, R = r * K, c = R * 0.5523;
-    this._o(this._stroke() + " " + [f(X + R), f(Y), "m", f(X + W - R), f(Y), "l", f(X + W - R + c), f(Y), f(X + W), f(Y + R - c), f(X + W), f(Y + R), "c", f(X + W), f(Y + H - R), "l",
+    this._o((st === "F" ? rg(this.fc) + " rg " : this._stroke() + " ") + [f(X + R), f(Y), "m", f(X + W - R), f(Y), "l", f(X + W - R + c), f(Y), f(X + W), f(Y + R - c), f(X + W), f(Y + R), "c", f(X + W), f(Y + H - R), "l",
       f(X + W), f(Y + H - R + c), f(X + W - R + c), f(Y + H), f(X + W - R), f(Y + H), "c", f(X + R), f(Y + H), "l", f(X + R - c), f(Y + H), f(X), f(Y + H - R + c), f(X), f(Y + H - R), "c",
-      f(X), f(Y + R), "l", f(X), f(Y + R - c), f(X + R - c), f(Y), f(X + R), f(Y), "c S"].join(" "));
+      f(X), f(Y + R), "l", f(X), f(Y + R - c), f(X + R - c), f(Y), f(X + R), f(Y), "c " + (st === "F" ? "f" : "S")].join(" "));
   };
   P.addImage = function (dataUrl, fmt, x, y, w, h) {
     var bin = atob(dataUrl.split(",")[1]), n = bin.length, i = 2, W = 0, H = 0, comp = 3;

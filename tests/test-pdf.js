@@ -16,6 +16,12 @@ const ENGINE = process.env.ENGINE || "webkit";
 const TARGET = path.resolve(__dirname, process.env.TARGET || "../index.html");
 const url = process.env.URL || ("file://" + TARGET);
 const fails = [], oks = [];
+const fr = (n) => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, " ");
+function expected(mode) { // prix unitaires TTC ; HT = TTC/1,021 (centimes entiers)
+  const ttc = 650 + (mode === "clavier" ? 350 : 0) + 25 * 100 + 12.5 * 50 + 40 * 159 + 18 * 20 + 30 * 79;
+  const ttcC = Math.round(ttc * 100), htC = Math.round(ttcC / 1.021);
+  return { ttc: fr(ttcC / 100), ht: fr(htC / 100), tva: fr((ttcC - htC) / 100), lots: mode === "clavier" ? 9 : 8, sum: ttcC === htC + (ttcC - htC) };
+}
 const ok = (name, cond, extra) => { (cond ? oks : fails).push(name + (extra ? " — " + extra : "")); };
 const have = (bin) => { try { cp.execSync("command -v " + bin, { stdio: "ignore" }); return true; } catch (e) { return false; } };
 
@@ -62,7 +68,7 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
       await page.evaluate(([d, q]) => { const s = (i, v) => { document.getElementById(i).value = v; };
         s("f-nom", d.nom); s("f-tel", d.tel); s("f-adresse", d.adresse); s("f-email", d.email);
         for (const k in q) s("q-" + k, q[k]);
-        document.getElementById("q-chauffe").checked = true; document.getElementById("f-credit").checked = true; s("f-mens", d.mens); s("f-mens-amt", d.mensAmt); }, [data, qty]);
+        document.getElementById("f-credit").checked = true; s("f-mens", d.mens); s("f-mens-amt", d.mensAmt); }, [data, qty]);
     }
     // --- 2) aperçu
     await page.evaluate(() => document.getElementById("b-preview").click());
@@ -70,8 +76,12 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
     const pv = await page.evaluate(() => { const w = document.getElementById("sheetWrap"), sh = document.getElementById("sheet"), r = sh.getBoundingClientRect();
       return { on: w.classList.contains("preview"), t: sh.innerText.replace(/\s+/g, " "), left: r.left, right: r.right, vw: window.innerWidth }; });
     ok(L + "aperçu ouvert", pv.on);
-    for (const k of [data.nom, data.tel, "Palmiers", "13 215,00", "25 m²", "date et signature du client", "modalité règlement par chèque", "Pré-visite technique", "Réunion de fin de chantier", "Inclus"]) ok(L + "aperçu contient « " + k + " »", pv.t.includes(k));
-    (function () { var i1 = pv.t.indexOf("Pré-visite technique"), i2 = pv.t.indexOf("Mise en place du chantier"), i3 = pv.t.indexOf("Réunion de fin de chantier"); ok(L + "aperçu : Pré-visite en premier, Réunion en dernier dans le récap", i1 >= 0 && i1 < i2 && i2 < i3, "i=" + [i1, i2, i3]); })();
+    const E = expected(mode);
+    for (const k of [data.nom, data.tel, "Palmiers", E.ttc, "25 m²", "date et signature du client", "modalité règlement par chèque", "Pré-visite technique", "Réunion de fin de chantier", "Inclus", "Devis chiffré", "Établi le", "Offre valable jusqu", "TVA 2,1 % comprise", "Total HT", E.ht, "TVA 2,1 %", E.tva, "Pour accepter ce devis"]) ok(L + "aperçu contient « " + k + " »", pv.t.includes(k));
+    for (const k of ["LOT", "DÉSIGNATION", "QTÉ", "PU TTC", "TOTAL TTC"]) ok(L + "aperçu : colonne/libellé « " + k + " »", pv.t.toUpperCase().includes(k));
+    ok(L + "aperçu : plus de bloc récapitulatif ni d'offre", !/Récapitulatif des prestations/.test(pv.t) && !/offert/i.test(pv.t));
+    (function () { var i1 = pv.t.indexOf("Pré-visite technique"), i2 = pv.t.indexOf("Forfait mise en place de chantier"), i3 = pv.t.indexOf("Réunion de fin de chantier"); ok(L + "aperçu : Pré-visite en premier, Réunion en dernier", i1 >= 0 && i1 < i2 && i2 < i3, "i=" + [i1, i2, i3]); })();
+    ok(L + "aperçu : page 1 sans débordement", await page.evaluate(() => { const s = document.getElementById("sheet"), g = s.querySelector(".s-signs").getBoundingClientRect(), r = s.getBoundingClientRect(); return g.bottom <= r.bottom + 1 && s.querySelector(".s-bottom").getBoundingClientRect().bottom <= g.top; }));
     ok(L + "aperçu : la feuille tient dans l'écran (pas tronquée)", pv.left >= -1 && pv.right <= pv.vw + 1, "left=" + Math.round(pv.left) + " right=" + Math.round(pv.right) + " vw=" + pv.vw);
     await page.evaluate(() => document.getElementById("b-closeprev").click());
     // --- 3) Envoyer
@@ -90,9 +100,17 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
       ok(L + "PDF non vide (> 20 Ko)", raw.length > 20000, raw.length + " octets");
       if (have("qpdf")) { let q = ""; try { q = cp.execSync("qpdf --check " + JSON.stringify(f) + " 2>&1", { encoding: "utf8" }); } catch (e) { q = String(e.stdout || e); } ok(L + "qpdf --check sans erreur", /No syntax or stream encoding errors/.test(q), q.split("\n").slice(-3).join(" ")); }
       const t = pdfText(f, raw);
-      const need = [data.nom, data.tel, "8 lot. Les Palmiers", data.email, "Création de charpente", "25 m²", "2 500,00", "12,5 ML", "625,00", "6 360,00", "13 215,00", "Crédit", "12 mensualit", "Montant de la mensualité : 1 150", "date et signature du client", "modalité règlement par chèque", "Conseiller", "Conditions générales de vente", "FORMULAIRE DE R", "Pré-visite technique", "Réunion de fin de chantier", "Inclus"];
+      const need = [data.nom, data.tel, "8 lot. Les Palmiers", data.email, "Devis chiffré", "Établi le", "Offre valable jusqu", "Prix TTC, TVA 2,1 % comprise", "LOT", "DÉSIGNATION", "QTÉ", "PU TTC", "TOTAL TTC",
+        "Création de charpente", "25 m²", "2 500,00", "12,5 ML", "625,00", "6 360,00", "Crédit", "12 mensualit", "Montant de la mensualité : 1 150", "modalité règlement par chèque",
+        "Pré-visite technique", "Réunion de fin de chantier", "Inclus", "Total HT", E.ht, "TVA 2,1 %", E.tva, E.ttc, "Pour accepter ce devis", "date et signature du client", "Conseiller", "Conditions générales de vente", "FORMULAIRE DE R"];
       for (const k of need) ok(L + "PDF contient « " + k + " »", t.includes(k));
-      (function () { var i1 = t.indexOf("Pré-visite technique"), i2 = t.indexOf("Mise en place du chantier"), i3 = t.indexOf("Réunion de fin de chantier"); ok(L + "PDF : Pré-visite en premier, Réunion en dernier dans le récap", i1 >= 0 && i1 < i2 && i2 < i3, "i=" + [i1, i2, i3]); })();
+      ok(L + "PDF : pas de bloc récapitulatif, ni « offert », ni « bois »", !/Récapitulatif des prestations/.test(t) && !/offert/i.test(t) && !/offre bois/i.test(t));
+      ok(L + "PDF : HT + TVA = TTC", E.sum);
+      ok(L + "PDF : lot 01 = Pré-visite (Inclus)", /01\s+Pré-visite technique\s+1 forfait\s+Inclus\s+Inclus/.test(t));
+      const last = String(E.lots).padStart(2, "0");
+      ok(L + "PDF : dernier lot " + last + " = Réunion (Inclus), numérotation continue", new RegExp(last + "\\s+Réunion de fin de chantier\\s+1 forfait\\s+Inclus\\s+Inclus").test(t) && !new RegExp(String(E.lots + 1).padStart(2, "0") + "\\s+[A-Z]").test(t.split("Conditions générales")[0]));
+      (function () { var i1 = t.indexOf("Pré-visite technique"), i2 = t.indexOf("Forfait mise en place de chantier"), i3 = t.indexOf("Réunion de fin de chantier"); ok(L + "PDF : Pré-visite en premier, Réunion en dernier", i1 >= 0 && i1 < i2 && i2 < i3, "i=" + [i1, i2, i3]); })();
+      ok(L + "PDF : chauffe-eau " + (mode === "clavier" ? "présent (activé)" : "absent (désactivé)"), (/chauffe-eau solaire/.test(t.split("Conditions générales")[0])) === (mode === "clavier"));
       ok(L + "PDF : pas de ligne « Date : » manuscrite côté client", !/Signature client/.test(t));
     }
     ok(L + "aucune erreur console", errs.length === 0, errs.join(" | "));

@@ -20,4 +20,4 @@ Il retourne un code ≠ 0 au moindre échec.
     URL=http://localhost:8765/index.html node test-pdf.js      # depuis un serveur
     ENGINE=chromium CHROME=/usr/bin/google-chrome node test-pdf.js
 
-Version affichée en bas de l'appli : **v1.8** (2026-12-06 20:10).
+Version affichée en bas de l'appli : **v1.9** (2026-12-06 20:32).

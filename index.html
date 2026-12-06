@@ -8,7 +8,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>Devis toiture</title>
-<link rel="stylesheet" href="style.css?v=97e9aa2215">
+<link rel="stylesheet" href="style.css?v=426521b239">
 </head>
 <body>
 
@@ -39,7 +39,7 @@
     <section class="card">
       <h2>Prestations</h2>
       <div id="lines"></div>
-      <label class="check"><input type="checkbox" id="f-hidezero" checked> Masquer sur le devis imprimé les lignes à 0 €</label>
+      <label class="check" hidden><input type="checkbox" id="f-hidezero" checked> Masquer sur le devis imprimé les lignes à 0 €</label>
     </section>
 
     <section class="card total-card">
@@ -80,7 +80,7 @@
       <p class="muted small" id="share-status"></p>
       <button class="btn danger" id="b-reset" type="button">Nouveau devis (tout effacer)</button>
     </section>
-    <p class="muted small app-version" id="app-version">Version 2026-12-06 20:10 · v1.8</p>
+    <p class="muted small app-version" id="app-version">Version 2026-12-06 20:32 · v1.9</p>
     <div style="height:90px"></div>
   </main>
 
@@ -115,20 +115,26 @@
       <div><b>E‑mail :</b> <span id="s-email"></span></div>
       <div><b>Conseiller :</b> <span class="s-conseil" id="s-conseiller"></span></div>
     </div>
-    <table class="s-table">
-      <thead><tr><th class="l">Désignation</th><th>Qté</th><th>Prix unitaire</th><th>Total</th></tr></thead>
+    <div class="s-dtitle"><div class="s-dt1" id="s-dt1">Devis chiffré</div><div class="s-dt2" id="s-dt2"></div></div>
+    <table class="s-table s-lots">
+      <thead><tr><th class="c-lot">Lot</th><th class="l">Désignation</th><th>Qté</th><th>PU TTC</th><th>Total TTC</th></tr></thead>
       <tbody id="s-lines"></tbody>
     </table>
-    <div class="s-recap"><b>Récapitulatif des prestations incluses :</b> <span id="s-recap"></span></div>
-    <div class="s-payrow">
-      <div class="s-pay">
-        <div class="s-pay-title">Mode de règlement</div>
-        <div><span class="cb" id="s-cb-cheque"></span> Chèque</div>
-        <div class="s-cheque-mod">modalité règlement par chèque</div>
-        <div><span class="cb" id="s-cb-credit"></span> Crédit<span id="s-mens"></span></div>
-        <div id="s-mens-amt" class="s-mens-amt" style="display:none"></div>
+    <div class="s-bottom">
+      <div class="s-bl">
+        <div class="s-ht"><div><span>Total HT</span><b id="s-ht"></b></div><div><span id="s-tva-l">TVA</span><b id="s-tva"></b></div></div>
+        <div class="s-pay">
+          <div class="s-pay-title">Mode de règlement</div>
+          <div><span class="cb" id="s-cb-cheque"></span> Chèque</div>
+          <div class="s-cheque-mod">modalité règlement par chèque</div>
+          <div><span class="cb" id="s-cb-credit"></span> Crédit<span id="s-mens"></span></div>
+          <div id="s-mens-amt" class="s-mens-amt" style="display:none"></div>
+        </div>
       </div>
-      <div class="s-total"><span>Total</span><strong id="s-total"></strong></div>
+      <div class="s-br">
+        <div class="s-total"><span>Total TTC</span><strong id="s-total"></strong></div>
+        <div class="s-note">Pour accepter ce devis, signez-le avec ses conditions générales de vente en fin de document.</div>
+      </div>
     </div>
     <div class="s-signs">
       <div class="s-sign">
@@ -157,8 +163,8 @@
   </div>
 </div>
 
-<script src="mini-pdf.js?v=07e3bb0f1a"></script>
+<script src="mini-pdf.js?v=0f218b9635"></script>
 <script src="cgv.js?v=368c0ec252"></script>
-<script src="app.js?v=0f07a98cf2"></script>
+<script src="app.js?v=fb2e860dc2"></script>
 </body>
 </html>
