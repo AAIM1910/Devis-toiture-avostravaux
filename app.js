@@ -21,6 +21,13 @@
     { id: "gouttiere", label: "Gouttière aluminium", type: "qty", unit: "ML", pu: 79 }
   ];
   var RECAP = ["Mise en place du chantier", "Fourniture", "Livraison", "Pose", "Nettoyage", "Évacuation", "Assurance multirisques", "Assurance décennale"];
+  // Toujours affichées, sans prix, hors total : première et dernière lignes du récapitulatif
+  var RECAP_FIRST = "Pré-visite technique", RECAP_LAST = "Réunion de fin de chantier";
+  function recapItems() {
+    return [{ label: RECAP_FIRST, inclus: true }].concat(RECAP.map(function (r) { return { label: r, inclus: false }; })).concat([{ label: RECAP_LAST, inclus: true }]);
+  }
+  function recapText(it) { return it.inclus ? it.label + " (Inclus)" : it.label; }
+  function recapJoined() { return recapItems().map(recapText).join(" · "); }
   var KEY = "devis-toiture-v1";
   
 
@@ -36,7 +43,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved) Object.assign(state, saved); } catch (e) {}
   var save = function () { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
-  var BUILD = "2026-12-06 09:30 · v1.7";
+  var BUILD = "2026-12-06 20:10 · v1.8";
   function formIsEmpty() {
     syncFromForm();
     var anyQty = LINES.some(function (l) { return l.type === "qty" && parse(state.qty[l.id]) > 0; });
@@ -73,8 +80,10 @@
         '<div class="right">' + ctrl + '<div class="lt" id="lt-' + l.id + '">0,00 €</div></div></div>';
     });
     $("lines").innerHTML = html;
-    $("recap-screen").innerHTML = RECAP.map(function (r) { return "<li>" + esc(r) + "</li>"; }).join("");
-    $("s-recap").textContent = RECAP.join(" · ");
+    $("recap-screen").innerHTML = recapItems().map(function (it) {
+      return "<li>" + esc(it.label) + (it.inclus ? ' <span class="inclus">Inclus</span>' : "") + "</li>";
+    }).join("");
+    $("s-recap").textContent = recapJoined();
     $("s-conseiller").textContent = COMPANY.conseiller;
     $("s-company").innerHTML = "<b>" + esc(COMPANY.nom) + "</b><br>" + esc(COMPANY.adresse1) + ", " + esc(COMPANY.adresse2) + "<br>Tél. : " + esc(COMPANY.tel) + " · " + esc(COMPANY.email);
   }
@@ -402,10 +411,9 @@
       y += 9; doc.line(L, y, R, y);
     });
     // récap
-    y += 6; T("Récapitulatif des prestations incluses :", L, y, { bold: true, size: 9.5 });
-    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
-    doc.splitTextToSize(san(RECAP.join(" · ")), W).forEach(function (ln, i) { T(ln, L, y + 5 + i * 4.6, { size: 9.5 }); y += i ? 4.6 : 0; });
-    y += 12;
+    y += 5; T("Récapitulatif des prestations incluses :", L, y, { bold: true, size: 9 });
+    doc.splitTextToSize(san(recapJoined()), W).forEach(function (ln, i) { T(ln, L, y + 4.4 + i * 4.2, { size: 9 }); y += i ? 4.2 : 0; });
+    y += 10;
     // règlement + total
     var showAmt = state.credit && !state.cheque, amtTxt = String(state.mensAmt || "").replace(/€/g, "").trim();
     var ph = 38; drawC(NAVY); doc.setLineWidth(0.4); doc.roundedRect(L, y, 74, ph, 1, 1);

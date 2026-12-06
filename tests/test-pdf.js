@@ -70,7 +70,8 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
     const pv = await page.evaluate(() => { const w = document.getElementById("sheetWrap"), sh = document.getElementById("sheet"), r = sh.getBoundingClientRect();
       return { on: w.classList.contains("preview"), t: sh.innerText.replace(/\s+/g, " "), left: r.left, right: r.right, vw: window.innerWidth }; });
     ok(L + "aperçu ouvert", pv.on);
-    for (const k of [data.nom, data.tel, "Palmiers", "13 215,00", "25 m²", "date et signature du client", "modalité règlement par chèque"]) ok(L + "aperçu contient « " + k + " »", pv.t.includes(k));
+    for (const k of [data.nom, data.tel, "Palmiers", "13 215,00", "25 m²", "date et signature du client", "modalité règlement par chèque", "Pré-visite technique", "Réunion de fin de chantier", "Inclus"]) ok(L + "aperçu contient « " + k + " »", pv.t.includes(k));
+    (function () { var i1 = pv.t.indexOf("Pré-visite technique"), i2 = pv.t.indexOf("Mise en place du chantier"), i3 = pv.t.indexOf("Réunion de fin de chantier"); ok(L + "aperçu : Pré-visite en premier, Réunion en dernier dans le récap", i1 >= 0 && i1 < i2 && i2 < i3, "i=" + [i1, i2, i3]); })();
     ok(L + "aperçu : la feuille tient dans l'écran (pas tronquée)", pv.left >= -1 && pv.right <= pv.vw + 1, "left=" + Math.round(pv.left) + " right=" + Math.round(pv.right) + " vw=" + pv.vw);
     await page.evaluate(() => document.getElementById("b-closeprev").click());
     // --- 3) Envoyer
@@ -89,8 +90,9 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
       ok(L + "PDF non vide (> 20 Ko)", raw.length > 20000, raw.length + " octets");
       if (have("qpdf")) { let q = ""; try { q = cp.execSync("qpdf --check " + JSON.stringify(f) + " 2>&1", { encoding: "utf8" }); } catch (e) { q = String(e.stdout || e); } ok(L + "qpdf --check sans erreur", /No syntax or stream encoding errors/.test(q), q.split("\n").slice(-3).join(" ")); }
       const t = pdfText(f, raw);
-      const need = [data.nom, data.tel, "8 lot. Les Palmiers", data.email, "Création de charpente", "25 m²", "2 500,00", "12,5 ML", "625,00", "6 360,00", "13 215,00", "Crédit", "12 mensualit", "Montant de la mensualité : 1 150", "date et signature du client", "modalité règlement par chèque", "Conseiller", "Conditions générales de vente", "FORMULAIRE DE R"];
+      const need = [data.nom, data.tel, "8 lot. Les Palmiers", data.email, "Création de charpente", "25 m²", "2 500,00", "12,5 ML", "625,00", "6 360,00", "13 215,00", "Crédit", "12 mensualit", "Montant de la mensualité : 1 150", "date et signature du client", "modalité règlement par chèque", "Conseiller", "Conditions générales de vente", "FORMULAIRE DE R", "Pré-visite technique", "Réunion de fin de chantier", "Inclus"];
       for (const k of need) ok(L + "PDF contient « " + k + " »", t.includes(k));
+      (function () { var i1 = t.indexOf("Pré-visite technique"), i2 = t.indexOf("Mise en place du chantier"), i3 = t.indexOf("Réunion de fin de chantier"); ok(L + "PDF : Pré-visite en premier, Réunion en dernier dans le récap", i1 >= 0 && i1 < i2 && i2 < i3, "i=" + [i1, i2, i3]); })();
       ok(L + "PDF : pas de ligne « Date : » manuscrite côté client", !/Signature client/.test(t));
     }
     ok(L + "aucune erreur console", errs.length === 0, errs.join(" | "));

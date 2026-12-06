@@ -190,3 +190,5 @@ input,label,.sigbox{scroll-margin-bottom:110px;scroll-margin-top:20px}
 .nojs-warning{background:#fff3cd;border:2px solid #e0a800;color:#4a3a00;border-radius:10px;padding:12px 14px;margin:8px;font-weight:600;font-size:15px}
 .app-version{text-align:center;margin:14px 0 0}
 @media print{.nojs-warning,.app-version{display:none!important}}
+
+.recap .inclus{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:#e8eef6;color:var(--navy);font-size:12px;font-weight:700;letter-spacing:.02em}
