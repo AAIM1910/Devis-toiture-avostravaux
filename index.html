@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f3b63">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>Devis toiture</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=a0f92e0d8a">
 </head>
 <body>
 
@@ -57,7 +60,7 @@
 
     <section class="card">
       <h2>Signature du client</h2>
-      <p class="muted">« Bon pour accord » : le client signe avec le doigt ou la souris. La date se complète à la main sur le devis imprimé.</p>
+      <p class="muted">Le client signe avec le doigt ou la souris. La mention « date et signature du client » est imprimée à l’emplacement de sa signature.</p>
       <div class="sigbox"><canvas id="sig-client" width="900" height="300"></canvas><span class="sig-hint" id="hint-client">Signer ici</span></div>
       <div class="row"><button class="btn ghost" id="clear-client" type="button">Effacer la signature</button></div>
     </section>
@@ -88,8 +91,11 @@
 <!-- ================= DEVIS A4 (aperçu, impression, PDF) ================= -->
 <div id="sheetWrap" aria-hidden="true">
   <div class="preview-bar">
-    <span class="preview-bar-title">Aperçu du devis</span>
-    <button class="btn primary closeprev" id="b-closeprev" type="button">✕ Fermer l’aperçu</button>
+    <span class="preview-bar-title" id="preview-bar-title">Aperçu du devis</span>
+    <div class="preview-bar-actions">
+      <button class="btn primary" id="b-prev-print" type="button">🖨 Imprimer</button>
+      <button class="btn primary closeprev" id="b-closeprev" type="button">✕ Fermer l’aperçu</button>
+    </div>
   </div>
   <div class="preview-stage" id="previewStage">
     <div class="preview-fit" id="previewFit">
@@ -129,9 +135,8 @@
         <div class="s-sign-date">Date :</div>
       </div>
       <div class="s-sign">
-        <div class="s-sign-title">Signature client — « Bon pour accord »</div>
+        <div class="s-sign-title">date et signature du client</div>
         <div class="s-sign-area"><img id="s-sig-client" alt="" class="s-sigimg"></div>
-        <div class="s-sign-date">Date :</div>
       </div>
     </div>
   </div>
@@ -150,8 +155,8 @@
   </div>
 </div>
 
-<script src="mini-pdf.js"></script>
-<script src="cgv.js"></script>
-<script src="app.js"></script>
+<script src="mini-pdf.js?v=89ab81a1b7"></script>
+<script src="cgv.js?v=368c0ec252"></script>
+<script src="app.js?v=9857982222"></script>
 </body>
 </html>

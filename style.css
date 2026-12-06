@@ -60,7 +60,9 @@ input:focus{outline:2px solid var(--orange);border-color:var(--orange)}
 #sheetWrap.preview{position:fixed;left:0;top:0;right:0;bottom:0;width:auto;height:auto;overflow:hidden;clip:auto;clip-path:none;z-index:80;background:#4a5058;display:flex;flex-direction:column;padding:0}
 #sheetWrap .preview-bar{display:none}
 #sheetWrap.preview .preview-bar{display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#1f3b63;color:#fff;z-index:81}
-.preview-bar-title{font-weight:700;font-size:16px}
+.preview-bar-title{font-weight:700;font-size:16px;flex:1;min-width:0}
+.preview-bar-actions{display:flex;gap:8px;flex:none;align-items:center}
+#b-prev-print{display:block;width:auto;margin:0;padding:10px 14px;background:#fff;color:var(--navy);border:0;flex:none}
 .closeprev{display:block;width:auto;margin:0;padding:10px 14px;background:#fff;color:var(--navy);border:0;flex:none}
 #sheetWrap .preview-stage{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px 8px 24px;touch-action:pan-y}
 #sheetWrap .preview-fit{margin:0 auto;overflow:hidden}
@@ -156,7 +158,7 @@ body.preview-open{overflow:hidden;overscroll-behavior:none}
 @media print{
   html,body{background:#fff;margin:0;padding:0;height:auto}
   body.preview-open{position:static!important;top:auto!important;left:auto!important;right:auto!important;overflow:visible!important}
-  .app,.toast,.closeprev,.preview-bar,.stickybar,.mail-banner{display:none!important}
+  .app,.toast,.closeprev,.preview-bar,#b-prev-print,.stickybar,.mail-banner{display:none!important}
   #sheetWrap,#sheetWrap.preview{position:static!important;background:none;padding:0;overflow:visible!important;display:block;clip:auto;clip-path:none;width:auto;height:auto;left:auto;top:auto}
   #sheetWrap .preview-stage,#sheetWrap .preview-fit,#sheetWrap .preview-scale{display:block!important;transform:none!important;width:auto!important;height:auto!important;overflow:visible!important;margin:0;padding:0}
   .sheet{margin:0!important;box-shadow:none!important;height:296mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;page-break-after:always;break-after:page;page-break-inside:avoid;break-inside:avoid}

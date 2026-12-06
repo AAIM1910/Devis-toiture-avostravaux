@@ -75,6 +75,18 @@
     LINES.forEach(function (l) { if (l.type === "qty") $("q-" + l.id).value = state.qty[l.id] || ""; });
   }
 
+  // Relit TOUS les champs du formulaire dans state (autofill iOS, collage, etc. peuvent manquer l'événement input)
+  function syncFromForm() {
+    state.nom = $("f-nom").value; state.tel = $("f-tel").value;
+    state.adresse = $("f-adresse").value; state.email = $("f-email").value;
+    state.date = $("f-date").value; state.ref = $("f-ref").value;
+    state.hidezero = $("f-hidezero").checked; state.chauffe = $("q-chauffe").checked;
+    state.cheque = $("f-cheque").checked; state.credit = $("f-credit").checked;
+    state.mens = $("f-mens").value; state.mensAmt = $("f-mens-amt").value;
+    LINES.forEach(function (l) { if (l.type === "qty") state.qty[l.id] = $("q-" + l.id).value; });
+    save();
+  }
+
   // ===== Mise à jour =====
   function render() {
     var rows = compute(), total = 0;
@@ -166,7 +178,7 @@
   }
 
   // ===== Saisie =====
-  function bind(id, key) { $(id).addEventListener("input", function (e) { state[key] = e.target.value; save(); render(); }); }
+  function bind(id, key) { var fn = function (e) { state[key] = e.target.value; save(); render(); }; $(id).addEventListener("input", fn); $(id).addEventListener("change", fn); }
   function bindAll() {
     bind("f-nom", "nom"); bind("f-tel", "tel"); bind("f-adresse", "adresse"); bind("f-email", "email"); bind("f-date", "date"); bind("f-ref", "ref");
     $("f-hidezero").addEventListener("change", function (e) { state.hidezero = e.target.checked; save(); render(); });
@@ -174,7 +186,7 @@
     $("f-cheque").addEventListener("change", function (e) { state.cheque = e.target.checked; save(); render(); });
     $("f-credit").addEventListener("change", function (e) { state.credit = e.target.checked; save(); render(); });
     $("q-chauffe").addEventListener("change", function (e) { state.chauffe = e.target.checked; save(); render(); });
-    LINES.forEach(function (l) { if (l.type === "qty") $("q-" + l.id).addEventListener("input", function (e) { state.qty[l.id] = e.target.value; save(); render(); }); });
+    LINES.forEach(function (l) { if (l.type === "qty") { var el = $("q-" + l.id), fn = function (e) { state.qty[l.id] = e.target.value; save(); render(); }; el.addEventListener("input", fn); el.addEventListener("change", fn); } });
     $("b-reset").addEventListener("click", function () {
       if (!confirm("Effacer ce devis et en commencer un nouveau ?")) return;
       state = { nom: "", tel: "", adresse: "", email: "", date: todayISO(), ref: "", hidezero: true, qty: {}, chauffe: false, sig: "", sigClient: "", sigClientC: "", cheque: false, credit: false, mens: "", mensAmt: "" };
@@ -182,6 +194,7 @@
     });
     $("b-preview").addEventListener("click", openPreview);
     $("b-closeprev").addEventListener("click", closePreview);
+    $("b-prev-print").addEventListener("click", printVisibleDevis);
     $("b-print").addEventListener("click", doPrint);
     $("b-pdf").addEventListener("click", function () { try { var f = freshFileSync(); download(f, f.name); showBanner("PDF téléchargé : " + f.name + ". C’est ce fichier (nom et heure ci-dessus) qu’il faut choisir pour l’envoyer."); } catch (e) { console.error(e); showBanner("Erreur PDF : " + (e && e.name) + " — " + (e && e.message) + ". " + diag() + " Utilisez « Imprimer » puis « Enregistrer en PDF »."); } });
     $("b-mail").addEventListener("click", function () { withBusy($("b-mail"), sendMail); });
@@ -225,6 +238,7 @@
     stage.scrollTop = 0; stage.scrollLeft = 0;
   }
   function openPreview() {
+    syncFromForm();
     render();
     previewScrollY = window.scrollY || window.pageYOffset || 0;
     var w = $("sheetWrap");
@@ -251,15 +265,46 @@
     document.body.style.left = "";
     document.body.style.right = "";
     window.scrollTo(0, previewScrollY);
+    var t = $("preview-bar-title");
+    if (t) t.textContent = "Aperçu du devis";
   }
-  function doPrint() { closePreview(); render(); setTimeout(function () { window.print(); }, 100); }
-  window.addEventListener("beforeprint", function () { render(); });
+  function isIosLike() {
+    var ua = navigator.userAgent || "";
+    return /iP(hone|ad|od)/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+  // Imprimer : d'abord AFFICHER le devis à jour (nouvel onglet PDF, ou aperçu sur iPhone). Jamais d'impression à l'aveugle.
+  function doPrint() {
+    var w = null;
+    if (!isIosLike()) {
+      try { w = window.open("about:blank", "_blank"); } catch (e) { w = null; }
+    }
+    try {
+      var file = freshFileSync();
+      if (w && !w.closed) {
+        var url = URL.createObjectURL(file);
+        try { w.location.replace(url); } catch (e2) { w.location.href = url; }
+        showBanner("Le devis à jour (« " + file.name + " ») s’ouvre dans un nouvel onglet. Pour l’imprimer, utilisez Imprimer dans le lecteur PDF.");
+        return;
+      }
+    } catch (e) { try { if (w && !w.closed) w.close(); } catch (x) {} }
+    try { if (w && !w.closed) w.close(); } catch (x) {}
+    openPreview();
+    var t = $("preview-bar-title");
+    if (t) t.textContent = "Aperçu du devis — touchez Imprimer pour lancer l’impression";
+  }
+  function printVisibleDevis() {
+    syncFromForm();
+    render();
+    window.print();
+  }
+  window.addEventListener("beforeprint", function () { syncFromForm(); render(); });
 
   // ===== PDF =====
+  // Nom unique (client + date + heure + secondes) pour que WhatsApp / iOS ne réutilisent pas un ancien fichier
   function fileName() {
     var n = (state.nom || "Client").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "Client";
     var d = new Date(), p = function (x) { return String(x).padStart(2, "0"); };
-    return "Devis-" + n + "-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + ".pdf";
+    return "Devis-" + n + "-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + ".pdf";
   }
 
   // ===== PDF vectoriel (léger, texte net) =====
@@ -287,6 +332,7 @@
     loadImg(src).then(function (i) { if (state.sigClientC === src) { assets.sig = toJpeg(i, 700, 0.9); assets.sigSrc = src; } });
   }
   function makePdfSync() {
+    syncFromForm();
     render();
     var rows = compute(), total = rows.reduce(function (s, r) { return s + r.total; }, 0);
     var logo = assets.logo || toJpeg($("s-logo"), 600, 0.9);
@@ -360,17 +406,20 @@
     fillC([238, 242, 247]); doc.rect(R - 80, y, 80, ph, "F"); drawC(NAVY); doc.setLineWidth(0.5); doc.line(R - 80, y, R, y);
     T("Total", R - 5, y + 10, { size: 11, align: "right", color: [50, 50, 50] });
     T(eur(total), R - 5, y + 24, { bold: true, size: 22, color: NAVY, align: "right" });
-    // signatures
+    // signatures (cadre client : mention imprimée, sans ligne « Date : » manuscrite)
     var sy = 289 - 50, bw = 92;
-    [[L, "Signature agent « À vos travaux »", stamp, true], [R - bw, "Signature client — « Bon pour accord »", sig, false]].forEach(function (b) {
+    [[L, "Signature agent « À vos travaux »", stamp, true, true], [R - bw, "date et signature du client", sig, false, false]].forEach(function (b) {
       drawC(NAVY); doc.setLineWidth(0.4); doc.roundedRect(b[0], sy, bw, 50, 1, 1);
       T(b[1], b[0] + 4, sy + 6, { bold: true, size: 9.5, color: NAVY });
+      var dateH = b[4] ? 14 : 4;
       if (b[2]) {
-        var aw = bw - 8, ah = 50 - 9 - 14, w2 = ah * b[2].ratio, h2 = ah; if (b[3]) { h2 = 26; w2 = 26 * b[2].ratio; } if (w2 > aw) { w2 = aw; h2 = w2 / b[2].ratio; } else if (!b[3] && h2 * b[2].ratio > aw) { w2 = aw; h2 = w2 / b[2].ratio; }
+        var aw = bw - 8, ah = 50 - 9 - dateH, w2 = ah * b[2].ratio, h2 = ah; if (b[3]) { h2 = 26; w2 = 26 * b[2].ratio; } if (w2 > aw) { w2 = aw; h2 = w2 / b[2].ratio; } else if (!b[3] && h2 * b[2].ratio > aw) { w2 = aw; h2 = w2 / b[2].ratio; }
         doc.addImage(b[2].data, "JPEG", b[0] + (bw - w2) / 2, sy + 10 + (ah - h2) / 2, w2, h2);
       }
-      drawC([120, 120, 120]); doc.setLineWidth(0.2); dash(true); doc.line(b[0] + 4, sy + 50 - 9, b[0] + bw - 4, sy + 50 - 9); dash(false);
-      T("Date :", b[0] + 4, sy + 50 - 4.5, { size: 10 });
+      if (b[4]) {
+        drawC([120, 120, 120]); doc.setLineWidth(0.2); dash(true); doc.line(b[0] + 4, sy + 50 - 9, b[0] + bw - 4, sy + 50 - 9); dash(false);
+        T("Date :", b[0] + 4, sy + 50 - 4.5, { size: 10 });
+      }
     });
     // ---------- Page 2 ----------
     doc.setPage(2);
@@ -453,7 +502,7 @@
   }
 
   // Le PDF est construit à chaque clic, de façon SYNCHRONE, à partir des données actuelles (aucun cache, aucune attente) ; nom unique horodaté
-  function freshFileSync() { var name = fileName(); return new File([makePdfSync()], name, { type: "application/pdf" }); }
+  function freshFileSync() { syncFromForm(); var name = fileName(); return new File([makePdfSync()], name, { type: "application/pdf" }); }
   function freshPdf() { return Promise.resolve(freshFileSync()); }
   function download(blob, name) {
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
