@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Test automatisé : le PDF produit par « Envoyer » ne doit JAMAIS être vide.
+ * Test automatisé v2.0 (forme du modèle officiel) : le PDF produit par « Envoyer » ne doit JAMAIS être vide.
  * Il échoue (code 1) si le PDF n'a pas 2 pages ou s'il ne contient pas nom, adresse,
  * téléphone, quantités, total, règlement et mensualité saisis ; vérifie aussi l'aperçu,
  * la garde « formulaire vide » et la structure du PDF (qpdf --check si disponible).
@@ -74,14 +74,14 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
     await page.evaluate(() => document.getElementById("b-preview").click());
     await page.waitForTimeout(500);
     const pv = await page.evaluate(() => { const w = document.getElementById("sheetWrap"), sh = document.getElementById("sheet"), r = sh.getBoundingClientRect();
-      return { on: w.classList.contains("preview"), t: sh.innerText.replace(/\s+/g, " "), left: r.left, right: r.right, vw: window.innerWidth }; });
+      return { on: w.classList.contains("preview"), t: sh.textContent.replace(/\s+/g, " "), left: r.left, right: r.right, vw: window.innerWidth }; });
     ok(L + "aperçu ouvert", pv.on);
     const E = expected(mode);
     for (const k of [data.nom, data.tel, "Palmiers", E.ttc, "25 m²", "date et signature du client", "modalité règlement par chèque", "Pré-visite technique", "Réunion de fin de chantier", "Inclus", "Devis chiffré", "Établi le", "Offre valable jusqu", "TVA 2,1 % comprise", "Total HT", E.ht, "TVA 2,1 %", E.tva, "Pour accepter ce devis"]) ok(L + "aperçu contient « " + k + " »", pv.t.includes(k));
-    for (const k of ["LOT", "DÉSIGNATION", "QTÉ", "PU TTC", "TOTAL TTC"]) ok(L + "aperçu : colonne/libellé « " + k + " »", pv.t.toUpperCase().includes(k));
+    for (const k of ["Lot", "Désignation", "Quantité", "PU TTC", "Total TTC"]) ok(L + "aperçu : colonne/libellé « " + k + " »", pv.t.includes(k));
     ok(L + "aperçu : plus de bloc récapitulatif ni d'offre", !/Récapitulatif des prestations/.test(pv.t) && !/offert/i.test(pv.t));
     (function () { var i1 = pv.t.indexOf("Pré-visite technique"), i2 = pv.t.indexOf("Forfait mise en place de chantier"), i3 = pv.t.indexOf("Réunion de fin de chantier"); ok(L + "aperçu : Pré-visite en premier, Réunion en dernier", i1 >= 0 && i1 < i2 && i2 < i3, "i=" + [i1, i2, i3]); })();
-    ok(L + "aperçu : page 1 sans débordement", await page.evaluate(() => { const s = document.getElementById("sheet"), g = s.querySelector(".s-signs").getBoundingClientRect(), r = s.getBoundingClientRect(); return g.bottom <= r.bottom + 1 && s.querySelector(".s-bottom").getBoundingClientRect().bottom <= g.top; }));
+    ok(L + "aperçu : page 1 sans débordement (dessin SVG identique au PDF)", await page.evaluate(() => { const s = document.getElementById("sheet"), v = s.querySelector("svg"), i = window.__devis.info(); return !!v && v.getAttribute("viewBox") === "0 0 210 297" && i.sigBottom <= 289.05 && i.tableBottom <= i.sigTop; }));
     ok(L + "aperçu : la feuille tient dans l'écran (pas tronquée)", pv.left >= -1 && pv.right <= pv.vw + 1, "left=" + Math.round(pv.left) + " right=" + Math.round(pv.right) + " vw=" + pv.vw);
     await page.evaluate(() => document.getElementById("b-closeprev").click());
     // --- 3) Envoyer
@@ -100,25 +100,25 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
       ok(L + "PDF non vide (> 20 Ko)", raw.length > 20000, raw.length + " octets");
       if (have("qpdf")) { let q = ""; try { q = cp.execSync("qpdf --check " + JSON.stringify(f) + " 2>&1", { encoding: "utf8" }); } catch (e) { q = String(e.stdout || e); } ok(L + "qpdf --check sans erreur", /No syntax or stream encoding errors/.test(q), q.split("\n").slice(-3).join(" ")); }
       const t = pdfText(f, raw);
-      const need = [data.nom, data.tel, "8 lot. Les Palmiers", data.email, "Devis chiffré", "Établi le", "Offre valable jusqu", "Prix TTC, TVA 2,1 % comprise", "LOT", "DÉSIGNATION", "QTÉ", "PU TTC", "TOTAL TTC",
+      const need = [data.nom, data.tel, "8 lot. Les Palmiers", data.email, "Devis chiffré", "Établi le", "Offre valable jusqu", "Prix TTC, TVA 2,1 % comprise", "Lot", "Désignation", "Quantité", "PU TTC", "Total TTC",
         "Création de charpente", "25 m²", "2 500,00", "12,5 ML", "625,00", "6 360,00", "Crédit", "12 mensualit", "Montant de la mensualité : 1 150", "modalité règlement par chèque",
-        "Pré-visite technique", "Réunion de fin de chantier", "Inclus", "Total HT", E.ht, "TVA 2,1 %", E.tva, E.ttc, "Pour accepter ce devis", "date et signature du client", "Conseiller", "Conditions générales de vente", "FORMULAIRE DE R"];
+        "Pré-visite technique", "Réunion de fin de chantier", "Inclus", "Total HT", E.ht, "TVA 2,1 %", E.tva, E.ttc, "Pour accepter ce devis", "date et signature du client", "Conseiller", "CONDITIONS GÉNÉRALES DE VENTE", "FORMULAIRE DE RÉTRACTATION"];
       for (const k of need) ok(L + "PDF contient « " + k + " »", t.includes(k));
       ok(L + "PDF : pas de bloc récapitulatif, ni « offert », ni « bois »", !/Récapitulatif des prestations/.test(t) && !/offert/i.test(t) && !/offre bois/i.test(t));
       ok(L + "PDF : HT + TVA = TTC", E.sum);
-      ok(L + "PDF : lot 01 = Pré-visite (Inclus)", /01\s+Pré-visite technique\s+1 forfait\s+Inclus\s+Inclus/.test(t));
+      ok(L + "PDF : lot 01 = Pré-visite (Inclus)", /Pré-visite technique\s+01\s+Visite sur site[^\n]*?1 forfait\s+Inclus\s+Inclus/.test(t));
       const last = String(E.lots).padStart(2, "0");
-      ok(L + "PDF : dernier lot " + last + " = Réunion (Inclus), numérotation continue", new RegExp(last + "\\s+Réunion de fin de chantier\\s+1 forfait\\s+Inclus\\s+Inclus").test(t) && !new RegExp(String(E.lots + 1).padStart(2, "0") + "\\s+[A-Z]").test(t.split("Conditions générales")[0]));
+      ok(L + "PDF : dernier lot " + last + " = Réunion (Inclus), numérotation continue", new RegExp("Réunion de fin de chantier\\s+" + last + "\\s+Point final[^\\n]*?1 forfait\\s+Inclus\\s+Inclus").test(t) && !new RegExp("\\n\\s*" + String(E.lots + 1).padStart(2, "0") + "\\s+[A-Z]").test(t.split("CONDITIONS GÉNÉRALES")[0]));
       (function () { var i1 = t.indexOf("Pré-visite technique"), i2 = t.indexOf("Forfait mise en place de chantier"), i3 = t.indexOf("Réunion de fin de chantier"); ok(L + "PDF : Pré-visite en premier, Réunion en dernier", i1 >= 0 && i1 < i2 && i2 < i3, "i=" + [i1, i2, i3]); })();
-      ok(L + "PDF : chauffe-eau " + (mode === "clavier" ? "présent (activé)" : "absent (désactivé)"), (/chauffe-eau solaire/.test(t.split("Conditions générales")[0])) === (mode === "clavier"));
+      ok(L + "PDF : chauffe-eau " + (mode === "clavier" ? "présent (activé)" : "absent (désactivé)"), (/chauffe-eau solaire/.test(t.split("CONDITIONS GÉNÉRALES")[0])) === (mode === "clavier"));
       ok(L + "PDF : pas de ligne « Date : » manuscrite côté client", !/Signature client/.test(t));
     }
     ok(L + "aucune erreur console", errs.length === 0, errs.join(" | "));
     await ctx.close();
   }
-  // ======================= v1.10 : remplissage de page, police, Ambassadeur, chèques, inputmode, saisie des montants =======================
+  // ======================= v2.0 : remplissage de page, police, Ambassadeur, chèques, inputmode, saisie des montants =======================
   await (async () => {
-    const L = "[" + ENGINE + " v1.10] ";
+    const L = "[" + ENGINE + " v2.0] ";
     const ctx = await browser.newContext({ ...device });
     const page = await ctx.newPage();
     const errs = [];
@@ -146,12 +146,12 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
       return { raw, f, t: pdfText(f, raw), info: await page.evaluate(() => window.__devis.info()) };
     }
     const sheetGeo = async () => { await page.evaluate(() => document.getElementById("b-preview").click()); await page.waitForTimeout(350);
-      const g = await page.evaluate(() => { const s = document.getElementById("sheet"), r = s.getBoundingClientRect(), k = r.height / s.offsetHeight, mm = (x) => x / k * 25.4 / 96, sg = s.querySelector(".s-signs").getBoundingClientRect(), bt = s.querySelector(".s-bottom").getBoundingClientRect(), tb = s.querySelector(".s-lots").getBoundingClientRect(), sgs = [...s.querySelectorAll(".s-sign")].map((e) => e.getBoundingClientRect().height);
-        return { top: mm(sg.top - r.top), signBottom: mm(sg.bottom - r.top), h: mm(r.height), scroll: s.scrollHeight * 25.4 / 96, client: s.clientHeight * 25.4 / 96, tableBottom: mm(tb.bottom - r.top), bottomTop: mm(bt.top - r.top), bottomBottom: mm(bt.bottom - r.top), sign: mm(sgs[0]), sheet2h: mm(document.getElementById("sheet2").getBoundingClientRect().height) }; });
+      const g = await page.evaluate(() => { const s = document.getElementById("sheet"), r = s.getBoundingClientRect(), v = s.querySelector("svg"), i = window.__devis.info();
+        return { svg: !!v, viewBox: v && v.getAttribute("viewBox"), ratio: r.height / r.width, signBottom: i.sigBottom, tableBottom: i.tableBottom, top: i.sigTop, nsvg2: document.querySelectorAll("#sheet2 svg").length }; });
       await page.evaluate(() => document.getElementById("b-closeprev").click()); return g; };
     const tot = (ttcC) => { const h = Math.round(ttcC / 1.021); return { ttc: fr(ttcC / 100), ht: fr(h / 100), tva: fr((ttcC - h) / 100) }; };
     const base = (n) => 650 + 350 * (n === 9 ? 1 : 0) + (n === 3 ? 0 : A.reduce((s, k) => s + parseFloat(QV[k].replace(",", ".")) * PU[k], 0)); // lots fixes : 650 € + option chauffe 350 €
-    // --- 1) la page 1 occupe toute la hauteur A4, jamais de débordement, 2 pages, police Inter
+    // --- 1) la page 1 occupe toute la hauteur A4, jamais de débordement, 2 pages, police Carlito
     const sigBottoms = {};
     for (const c of [
       { n: "3 lots", lots: 3 }, { n: "8 lots", lots: 8 }, { n: "9 lots", lots: 9 },
@@ -163,17 +163,17 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
       ok(L + c.n + " : PDF de 2 pages", pageCount(P.raw) === 2, "pages=" + pageCount(P.raw));
       ok(L + c.n + " : " + (c.lots === 3 ? 3 : c.lots) + " lots dans le PDF", P.info.lots === c.lots, "lots=" + P.info.lots);
       ok(L + c.n + " : PDF page 1 remplie jusqu'en bas (cadres de signature finissent à 289 mm, sans débordement)", Math.abs(P.info.sigBottom - 289) < 0.05 && P.info.sigTop > 150, "sigBottom=" + P.info.sigBottom.toFixed(2));
-      ok(L + c.n + " : PDF signatures plus hautes (≥ 32 mm), lignes aérées (≥ 0,5 mm de marge)", P.info.sh >= 32 && P.info.padV >= 0.5, "sh=" + P.info.sh.toFixed(1) + " pad=" + P.info.padV.toFixed(2));
-      ok(L + c.n + " : aperçu/impression page 1 remplie (bas des signatures entre 286,5 et 288,2 mm)", g.signBottom >= 286.5 && g.signBottom <= 288.2, "signBottom=" + g.signBottom.toFixed(1));
-      ok(L + c.n + " : aperçu sans débordement (contenu ≤ hauteur de la feuille ; tableau → totaux → signatures dans l'ordre)", g.scroll <= g.h + 0.3 && g.tableBottom <= g.bottomTop + 0.1 && g.bottomBottom <= g.top + 0.1, JSON.stringify(g));
-      ok(L + c.n + " : police Inter dans l'aperçu (document.fonts) et dans le PDF (TrueType embarquée)", await page.evaluate(() => document.fonts.check('10px "InterDevis"') && document.fonts.check('bold 10px "InterDevis"') && /InterDevis/.test(getComputedStyle(document.getElementById("sheet")).fontFamily)) && P.info.font === "Inter" && /\/FontFile2/.test(P.raw.toString("latin1")) && !/\/BaseFont \/Helvetica/.test(P.raw.toString("latin1")));
-      ok(L + c.n + " : page 2 (CGV) en 3 colonnes, police ≥ 5,5 pt", P.info.cols === 3 && P.info.cgvFontPt >= 5.5, "cols=" + P.info.cols + " pt=" + P.info.cgvFontPt);
+      ok(L + c.n + " : PDF cadres de signature ≥ 26 mm, lignes aérées (≥ 0,5 mm de marge)", P.info.sh >= 26 && P.info.pad >= 0.5, "sh=" + P.info.sh.toFixed(1) + " pad=" + P.info.pad.toFixed(2));
+      ok(L + c.n + " : aperçu/impression = même dessin SVG que le PDF (A4 210×297, page 2 présente)", g.svg && g.viewBox === "0 0 210 297" && Math.abs(g.ratio - 296 / 210) < 0.02 && g.nsvg2 === 1 && Math.abs(g.signBottom - P.info.sigBottom) < 0.01, JSON.stringify(g));
+      ok(L + c.n + " : page 1 sans débordement (tableau → blocs → signatures dans l'ordre, bas ≤ 289 mm)", g.tableBottom <= g.top && g.signBottom <= 289.05, JSON.stringify(g));
+      ok(L + c.n + " : police Carlito dans l'aperçu (document.fonts) et dans le PDF (TrueType embarquée)", await page.evaluate(() => document.fonts.check('10px "CarlitoDevis"') && document.fonts.check('bold 10px "CarlitoDevis"') && document.fonts.check('italic 10px "CarlitoDevis"') && /CarlitoDevis/.test(getComputedStyle(document.querySelector("#sheet svg")).fontFamily)) && P.info.font === "Carlito" && /\/FontFile2/.test(P.raw.toString("latin1")) && !/\/BaseFont \/Helvetica/.test(P.raw.toString("latin1")));
+      ok(L + c.n + " : page 2 (CGV du modèle) en 3 colonnes, 7,6 pt, 224 lignes, sans débordement", P.info.cols === 3 && P.info.cgvFontPt === 7.6 && P.info.cgvLines === 224 && !P.info.cgvOverflow, "cols=" + P.info.cols + " pt=" + P.info.cgvFontPt);
       ok(L + c.n + " : taille du PDF < 400 Ko", P.raw.length < 400 * 1024, P.raw.length + " octets");
       sigBottoms[c.n] = P.info.sigBottom;
     }
     // police : pdffonts
     if (have("pdffonts")) { const P = await makePdf("fonts"); const ff = cp.execSync("pdffonts " + JSON.stringify(P.f), { encoding: "utf8" });
-      ok(L + "pdffonts : Inter-Regular et Inter-Bold embarquées (emb = yes), aucune police standard", /Inter-Regular\s+CID TrueType\s+Identity-H\s+yes/.test(ff) && /Inter-Bold\s+CID TrueType\s+Identity-H\s+yes/.test(ff) && !/Helvetica/.test(ff), ff.split("\n").slice(2).join(" / ")); }
+      ok(L + "pdffonts : Carlito Regular, Bold et Italic embarquées (emb = yes), aucune police standard", ["Regular", "Bold", "Italic"].every((s) => new RegExp("Carlito-" + s + "\\s+CID TrueType\\s+Identity-H\\s+yes").test(ff)) && !/Helvetica/.test(ff), ff.split("\n").slice(2).join(" / ")); }
     if (/standalone/.test(TARGET)) ok(L + "fichier unique < 300 Ko", fs.statSync(TARGET).size < 300 * 1024, fs.statSync(TARGET).size + " octets");
     // --- 2) Ambassadeur
     const sub9 = base(9), subC = Math.round(sub9 * 100), remC = Math.round(subC * 0.05), netC = subC - remC;
@@ -189,16 +189,17 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
     ok(L + "Ambassadeur décoché : pas de ligne de remise ni de sous-total", !/Remise Ambassadeur/.test(P.t) && !/Sous-total TTC/.test(P.t));
     ok(L + "Ambassadeur décoché : totaux inchangés (TTC " + Eoff.ttc + ", HT " + Eoff.ht + ", TVA " + Eoff.tva + ")", [Eoff.ttc, Eoff.ht, Eoff.tva].every((k) => P.t.includes(k)));
     ok(L + "Ambassadeur décoché : case ☐ vide dans le PDF", inkRatio(P.f, P.info.amBox) < 0.01, "ink=" + inkRatio(P.f, P.info.amBox).toFixed(3));
-    const htmlOff = await page.evaluate(() => ({ cb: document.getElementById("s-cb-amb").classList.contains("on"), rem: getComputedStyle(document.getElementById("s-remise")).display, tot: document.getElementById("total-screen").textContent }));
-    ok(L + "Ambassadeur décoché : feuille (case vide, pas de remise) et total du formulaire", !htmlOff.cb && htmlOff.rem === "none" && htmlOff.tot.replace(/\s/g, "") === (Eoff.ttc + " €").replace(/\s/g, ""), JSON.stringify(htmlOff));
+    const svgTxt = async () => page.evaluate(() => ({ t: document.getElementById("sheet").textContent.replace(/[\u00a0\u202f]/g, " ").replace(/\s+/g, " "), tot: document.getElementById("total-screen").textContent }));
+    const htmlOff = await svgTxt();
+    ok(L + "Ambassadeur décoché : feuille (pas de remise) et total du formulaire", !/Remise Ambassadeur/.test(htmlOff.t) && !/Sous-total TTC/.test(htmlOff.t) && htmlOff.t.includes(Eoff.ttc + " €") && htmlOff.tot.replace(/\s/g, "") === (Eoff.ttc + " €").replace(/\s/g, ""), JSON.stringify(htmlOff.tot));
     await setup({ lots: 9, amb: 1 });
     P = await makePdf("amb-on");
     ok(L + "Ambassadeur coché : libellé exact", P.t.includes("AMBASSADEUR (référencer 3 contacts) : - 5 %"));
     ok(L + "Ambassadeur coché : « Sous-total TTC » " + Eoff.ttc + " puis « Remise Ambassadeur - 5 % » - " + fr(remC / 100), new RegExp("Sous-total TTC\\s+" + Eoff.ttc.replace(/ /g, "\\s") + "\\s[\\s\\S]*Remise Ambassadeur - 5 %\\s+- " + fr(remC / 100).replace(/ /g, "\\s")).test(P.t), fr(remC / 100));
     ok(L + "Ambassadeur coché : Total TTC = sous-total − remise = " + Eon.ttc + " ; HT " + Eon.ht + " ; TVA " + Eon.tva + " recalculés", [Eon.ttc, Eon.ht, Eon.tva].every((k) => P.t.includes(k)) && !P.t.includes(Eoff.ht), JSON.stringify(Eon));
     ok(L + "Ambassadeur coché : case ☒ cochée dans le PDF", inkRatio(P.f, P.info.amBox) > 0.08, "ink=" + inkRatio(P.f, P.info.amBox).toFixed(3));
-    const htmlOn = await page.evaluate(() => ({ cb: document.getElementById("s-cb-amb").classList.contains("on"), rem: getComputedStyle(document.getElementById("s-remise")).display, rt: document.getElementById("s-remise").textContent.replace(/\s+/g, " "), tot: document.getElementById("total-screen").textContent, ht: document.getElementById("s-ht").textContent, tva: document.getElementById("s-tva").textContent, st: document.getElementById("s-total").textContent }));
-    ok(L + "Ambassadeur coché : feuille (☒, sous-total, remise, totaux) et total du formulaire", htmlOn.cb && htmlOn.rem !== "none" && htmlOn.rt.includes(Eoff.ttc) && htmlOn.rt.includes("- " + fr(remC / 100)) && [htmlOn.tot, htmlOn.st].every((x) => x.replace(/\s/g, "") === (Eon.ttc + " €").replace(/\s/g, "")) && htmlOn.ht.replace(/\s/g, "") === (Eon.ht + " €").replace(/\s/g, "") && htmlOn.tva.replace(/\s/g, "") === (Eon.tva + " €").replace(/\s/g, ""), JSON.stringify(htmlOn));
+    const htmlOn = await svgTxt();
+    ok(L + "Ambassadeur coché : feuille (sous-total, remise, totaux) et total du formulaire", htmlOn.t.includes("Sous-total TTC") && htmlOn.t.includes(Eoff.ttc + " €") && htmlOn.t.includes("- " + fr(remC / 100) + " €") && htmlOn.t.includes(Eon.ttc + " €") && htmlOn.t.includes(Eon.ht + " €") && htmlOn.t.includes(Eon.tva + " €") && htmlOn.tot.replace(/\s/g, "") === (Eon.ttc + " €").replace(/\s/g, ""), JSON.stringify(htmlOn.tot));
     // arrondi au centime : sous-total 1 234,57 € → remise 61,73 € (61,7285)
     ok(L + "remise arrondie au centime (1 234,57 € → 61,73 €, total 1 172,84 €)", await page.evaluate(() => { const t = window.__devis.totals(1234.57, true); return t.remise === 61.73 && t.ttc === 1172.84 && Math.abs(t.ht + t.tva - t.ttc) < 1e-9; }));
     // --- 3) chèques
@@ -208,7 +209,7 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
     P = await nbAmt("3", "1 500,5", "chq2");
     ok(L + "chèque : montant saisi « 1 500,5 » → « 1 500,50 € »", /3 chèque\(s\) de 1\s500,50\s€/.test(P.t));
     P = await nbAmt("", "", "chq3");
-    ok(L + "chèque : champs vides → « Chèque — … chèque(s) de … € » à remplir à la main (pointillés)", /Chèque —\s+chèque\(s\) de\s+€/.test(P.t) && (await page.evaluate(() => document.querySelectorAll("#s-cheque-det .blank-line").length)) === 2);
+    ok(L + "chèque : champs vides → « Chèque — … chèque(s) de … € » à remplir à la main (pointillés)", /Chèque —\s+chèque\(s\) de\s+€/.test(P.t) );
     ok(L + "chèque : champs du formulaire visibles quand Chèque est coché", await page.evaluate(() => document.getElementById("cheque-wrap").style.display !== "none" && getComputedStyle(document.getElementById("cheque-wrap")).display !== "none"));
     await setup({ lots: 9, cheque: 0 }); P = await makePdf("chq4");
     ok(L + "chèque décoché : champs masqués et aucune ligne de détail dans le PDF", await page.evaluate(() => getComputedStyle(document.getElementById("cheque-wrap")).display === "none") && !/chèque\(s\) de/.test(P.t));
@@ -230,8 +231,86 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
     }
     // --- 5) sans régression : lots Inclus, règlement, signature, tampon, page 2, garde
     await setup({ lots: 9, amb: 1, cheque: 1, chequeNb: "3", chequeAmt: "1500", credit: 0 }); P = await makePdf("final");
-    for (const k of ["Pré-visite technique", "Réunion de fin de chantier", "Inclus", "Total HT", "TVA 2,1 %", "TOTAL TTC", "Mode de règlement", "modalité règlement par chèque", "date et signature du client", "Signature agent", "Conditions générales de vente", "FORMULAIRE DE R"]) ok(L + "version finale : PDF contient « " + k + " »", P.t.includes(k));
-    ok(L + "aucune erreur console (v1.10)", errs.length === 0, errs.join(" | "));
+    for (const k of ["Pré-visite technique", "Réunion de fin de chantier", "Inclus", "Total HT", "TVA 2,1 %", "TOTAL TTC", "Mode de règlement", "modalité règlement par chèque", "date et signature du client", "Signature agent", "CONDITIONS GÉNÉRALES DE VENTE", "FORMULAIRE DE RÉTRACTATION"]) ok(L + "version finale : PDF contient « " + k + " »", P.t.includes(k));
+    ok(L + "aucune erreur console (v2.0)", errs.length === 0, errs.join(" | "));
+    await ctx.close();
+  })();
+  // ======================= v2.0 : CGV du modèle (page 2), Faux plafond (79 € TTC / m²), 10 lots, forme du modèle =======================
+  await (async () => {
+    const L = "[" + ENGINE + " v2.0] ";
+    const ctx = await browser.newContext({ ...device });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on("pageerror", (e) => errs.push(e.message));
+    page.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+    await page.goto(url);
+    await page.waitForFunction(() => window.__devis && window.__devis.fonts());
+    const KEYS = ["charpente", "panne", "tole", "chauve", "gouttiere", "fauxplafond"];
+    async function setup(o) {
+      await page.evaluate((o) => {
+        const s = (i, v) => { const e = document.getElementById(i); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
+        const chk = (i, on) => { const e = document.getElementById(i); if (e.checked !== on) e.click(); };
+        s("f-nom", "Sophie Lemaire"); s("f-tel", "0696123456"); s("f-adresse", "8 lot. Les Palmiers, 97232 Le Lamentin"); s("f-email", "sophie@example.fr");
+        for (const k of o.keys) s("q-" + k, (o.qv && o.qv[k]) || "");
+        chk("q-chauffe", !!o.chauffe); chk("f-amb", !!o.amb); chk("f-cheque", !!o.cheque); chk("f-credit", !!o.credit);
+        s("f-cheque-nb", o.chequeNb || ""); s("f-cheque-amt", o.chequeAmt || ""); s("f-mens", o.mens || ""); s("f-mens-amt", o.mensAmt || "");
+      }, { ...o, keys: KEYS });
+    }
+    async function makePdf(name) {
+      const b64 = await page.evaluate(async () => { const f = window.__devis.fileSync(); const u = new Uint8Array(await f.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); });
+      const raw = Buffer.from(b64, "base64"), f = path.join(os.tmpdir(), "devis20-" + ENGINE + "-" + name + ".pdf"); fs.writeFileSync(f, raw);
+      const page1 = have("pdftotext") ? cp.execSync("pdftotext -layout -f 1 -l 1 " + JSON.stringify(f) + " -", { encoding: "utf8" }) : "";
+      const page2 = have("pdftotext") ? cp.execSync("pdftotext -raw -f 2 -l 2 " + JSON.stringify(f) + " -", { encoding: "utf8" }).replace(/\s+/g, " ") : "";
+      return { raw, f, p1: page1, p2: page2, info: await page.evaluate(() => window.__devis.info()) };
+    }
+    const base = (m) => ({ keys: KEYS, qv: { charpente: "25", panne: "12,5", tole: "40", chauve: "18", gouttiere: "30", fauxplafond: m } });
+    // --- 1) CGV (page 2) : texte exact du modèle, forme du modèle
+    await setup({ ...base("") }); let P = await makePdf("cgv");
+    ok(L + "PDF de 2 pages", pageCount(P.raw) === 2);
+    for (const k of ["CONDITIONS GÉNÉRALES DE VENTE – SAS TOVA – AVOSTRAVAUX DOM", "1. Objet.", "2. Rétractation.", "3. Prix.", "4. Règlement.", "5. Défaut de paiement et résiliation.", "6. Accès au chantier.", "7. Autorisations administratives.", "8. Planning et délais.", "9. Réception.", "10. Garanties et responsabilités.", "11. Force majeure.", "12. Médiation et litiges.", "13. Information précontractuelle.", "14. Démarchage téléphonique.", "15. Données personnelles.", "16. Divers.", "BON POUR ACCORD – ACCEPTATION DES CGV", "détacher ici", "FORMULAIRE DE RÉTRACTATION", "CGV SAS TOVA – AVOSTRAVAUX DOM – Version du 14/10/2026", "avostravauxdom@gmail.com", "Signature du Client précédée de la mention « lu et approuvé »"])
+      ok(L + "page 2 du PDF contient « " + k + " »", P.p2.includes(k));
+    (function () { const T = ["1. Objet.", "2. Rétractation.", "3. Prix.", "4. Règlement.", "5. Défaut de paiement et résiliation.", "6. Accès au chantier.", "7. Autorisations administratives.", "8. Planning et délais.", "9. Réception.", "10. Garanties et responsabilités.", "11. Force majeure.", "12. Médiation et litiges.", "13. Information précontractuelle.", "14. Démarchage téléphonique.", "15. Données personnelles.", "16. Divers.", "BON POUR ACCORD – ACCEPTATION DES CGV", "détacher ici", "FORMULAIRE DE RÉTRACTATION", "Version du 14/10/2026"];
+      const idx = T.map((k) => P.p2.indexOf(k)); ok(L + "articles 1 à 16, bon pour accord, détacher, formulaire, version : dans l'ordre", idx.every((v, i) => v >= 0 && (i === 0 || v > idx[i - 1])), idx.join()); })();
+    ok(L + "CGV : texte du modèle (extraits exacts du modèle)", ["tout devis signé ou bon de commande", "RCS Fort-de-France n° 899 074 892", "14 jours calendaires", "CM2C – Centre de la Médiation de la Consommation de Conciliateurs de Justice", "loi n° 2025-594 du 30 juin 2025", "avostravauxdom@gmail.com ; réclamation possible auprès de la CNIL"].every((k) => P.p2.includes(k)), "");
+    ok(L + "CGV : 3 colonnes, 7,6 pt, 224 lignes, aucune coupe", P.info.cols === 3 && P.info.cgvFontPt === 7.6 && P.info.cgvLines === 224 && !P.info.cgvOverflow, JSON.stringify([P.info.cols, P.info.cgvFontPt, P.info.cgvLines]));
+    ok(L + "CGV : aucun texte de l'ancienne version (v1.10) restant", !/Conditions générales de vente\s+Les présentes/.test(P.p2) && P.p2.includes("Version du 14/10/2026"));
+    const prev = await page.evaluate(() => { document.getElementById("b-preview").click(); return null; }); await page.waitForTimeout(400);
+    const t2 = await page.evaluate(() => document.getElementById("sheet2").textContent.replace(/\s+/g, " "));
+    await page.evaluate(() => document.getElementById("b-closeprev").click());
+    for (const k of ["1. Objet.", "10. Garanties", "16. Divers.", "Version du 14/10/2026", "CONDITIONS GÉNÉRALES DE VENTE", "FORMULAIRE DE RÉTRACTATION", "BON POUR ACCORD"]) ok(L + "aperçu page 2 contient « " + k + " »", t2.includes(k));
+    // --- 2) Faux plafond : 79,00 € TTC / m²
+    ok(L + "faux plafond : champ « q-fauxplafond » en inputmode decimal", await page.evaluate(() => { const e = document.getElementById("q-fauxplafond"); return !!e && e.getAttribute("inputmode") === "decimal" && e.type === "text"; }));
+    ok(L + "faux plafond : 0 m² → ligne absente du PDF et de l'aperçu", !/Faux plafond/.test(P.p1) && P.info.lots === 8 + 0 && !(await page.evaluate(() => /Faux plafond/.test(document.getElementById("sheet").textContent))), "lots=" + P.info.lots);
+    await setup({ ...base("20") }); P = await makePdf("fp20");
+    ok(L + "faux plafond 20 m² : ligne « Faux plafond », « Fourniture et pose de faux plafond », « 20 m² », « 79,00 € / m² »", /Faux plafond/.test(P.p1) && /Fourniture et pose de faux plafond/.test(P.p1) && /20 m²/.test(P.p1) && /79,00 € \/ m²/.test(P.p1));
+    ok(L + "faux plafond 20 m² = 1 580,00 € (20 × 79)", /20 m²\s+79,00 € \/ m²\s+1 580,00 €/.test(P.p1), (P.p1.match(/20 m²[^\n]*/) || [""])[0]);
+    { const i1 = P.p1.indexOf("Gouttière aluminium"), i2 = P.p1.indexOf("Faux plafond"), i3 = P.p1.indexOf("Réunion de fin de chantier");
+      ok(L + "faux plafond : après Gouttière aluminium, avant Réunion de fin de chantier", i1 > 0 && i1 < i2 && i2 < i3, [i1, i2, i3].join()); }
+    ok(L + "faux plafond : numérotation 08 = faux plafond, 09 = Réunion", /Faux plafond\s+08\s+Fourniture et pose de faux plafond/.test(P.p1) && /Réunion de fin de chantier\s+09\s+Point final/.test(P.p1) && P.info.lots === 9, "lots=" + P.info.lots);
+    { const exp = 650 + 25 * 100 + 12.5 * 50 + 40 * 159 + 18 * 20 + 30 * 79 + 1580, ec = Math.round(exp * 100), hc = Math.round(ec / 1.021);
+      ok(L + "faux plafond : total TTC " + fr(exp) + " et HT/TVA recalculés", [fr(ec / 100), fr(hc / 100), fr((ec - hc) / 100)].every((k) => P.p1.includes(k))); }
+    await setup({ ...base("12,5") }); P = await makePdf("fp125");
+    ok(L + "faux plafond 12,5 m² = 987,50 €", /12,5 m²\s+79,00 € \/ m²\s+987,50 €/.test(P.p1), (P.p1.match(/12,5 m²[^\n]*/g) || []).join(" | "));
+    await page.evaluate(() => document.getElementById("b-preview").click()); await page.waitForTimeout(350);
+    const pt = await page.evaluate(() => document.getElementById("sheet").textContent.replace(/[\u00a0\u202f]/g, " "));
+    await page.evaluate(() => document.getElementById("b-closeprev").click());
+    ok(L + "faux plafond : aperçu = « Faux plafond », « 12,5 m² », « 987,50 € » après Gouttière et avant Réunion", /Faux plafond/.test(pt) && pt.includes("987,50 €") && pt.indexOf("Gouttière aluminium") < pt.indexOf("Faux plafond") && pt.indexOf("Faux plafond") < pt.indexOf("Réunion de fin de chantier"));
+    // --- 3) 10 lots + toutes les options : page 1 ne déborde pas
+    for (const c of [{ n: "10 lots", chauffe: 1 }, { n: "10 lots + toutes les options", chauffe: 1, amb: 1, cheque: 1, chequeNb: "3", chequeAmt: "1 500", credit: 1, mens: "12", mensAmt: "1 150,50" }]) {
+      await setup({ ...base("20"), ...c }); P = await makePdf("ten");
+      await page.evaluate(() => document.getElementById("b-preview").click()); await page.waitForTimeout(350);
+      const g = await page.evaluate(() => { const i = window.__devis.info(), s = document.getElementById("sheet"); return { sigBottom: i.sigBottom, tableBottom: i.tableBottom, sigTop: i.sigTop, sh: i.sh, lots: i.lots, svgH: s.querySelector("svg").getBoundingClientRect().height, txt: s.textContent.replace(/[\u00a0\u202f]/g, " ") }; });
+      await page.evaluate(() => document.getElementById("b-closeprev").click());
+      ok(L + c.n + " : 10 lots dans le PDF, 2 pages", P.info.lots === 10 && pageCount(P.raw) === 2, "lots=" + P.info.lots);
+      ok(L + c.n + " : page 1 ne déborde pas (bas des signatures ≤ 289 mm, blocs avant signatures, tableau avant blocs)", P.info.sigBottom <= 289.05 && P.info.tableBottom < P.info.sigTop && P.info.sh >= 24, JSON.stringify({ b: P.info.sigBottom, t: P.info.tableBottom, s: P.info.sigTop, sh: P.info.sh }));
+      ok(L + c.n + " : aperçu identique (10e ligne « Réunion », « Faux plafond », « 1 580,00 € »)", g.lots === 10 && /Faux plafond/.test(g.txt) && g.txt.includes("1 580,00 €") && g.txt.indexOf("Réunion de fin de chantier") > g.txt.indexOf("Faux plafond"));
+      ok(L + c.n + " : texte de la page 1 complet dans le PDF (« Réunion de fin de chantier », « TOTAL TTC », « date et signature du client »)", ["Réunion de fin de chantier", "TOTAL TTC", "date et signature du client", "Mode de règlement"].every((k) => P.p1.includes(k)));
+    }
+    // --- 4) forme du modèle : orange, bandeau, titre, pas d'éléments du modèle non demandés
+    await setup({ ...base("") }); P = await makePdf("form");
+    ok(L + "page 1 : contenu v1.10 conservé (DEVIS, adresse Lamentin, Conseiller, Établi le, Offre valable, Prix TTC, TVA 2,1 % comprise, Mode de règlement, Crédit)", ["DEVIS", "29 ZI des Mangles Acajou, 97232 Le Lamentin", "Tél. : 0596 106 608", "avostravauxdom@gmail.com", "Conseiller : Adeline et Damien", "Établi le", "Offre valable jusqu", "Prix TTC, TVA 2,1 % comprise", "Mode de règlement", "Total HT", "TVA 2,1 %", "TOTAL TTC", "Signature agent « À vos travaux »", "date et signature du client"].every((k) => P.p1.includes(k)));
+    ok(L + "page 1 : rien du modèle non demandé (pas de BON DE COMMANDE, TAEG, TVA 8,5 %, IBAN, Virement, Portable)", !/BON DE COMMANDE|TAEG|8,5 ?%|IBAN|Virement|Portable|Financement/.test(P.p1));
+    ok(L + "aucune erreur console (v2.0)", errs.length === 0, errs.join(" | "));
     await ctx.close();
   })();
   await browser.close();

@@ -1,7 +1,7 @@
 # Devis toiture (appli web statique)
 - index.html + style.css + app.js : l'appli. logo.jpg et tampon.png : fichiers images remplaçables (même nom).
-- cgv.js : texte des CGV (régénérer : ./build-cgv.sh /workspace/devis-toiture/cgv.txt).
-- fonts.js + fonts/ : police Inter (SIL OFL 1.1, licence dans fonts/OFL.txt), sous-ensemble latin, regular + bold, embarquée dans l'écran (@font-face) et dans le PDF (TrueType). Régénérer : python3 build-fonts.py.
+- cgv.js : texte des CGV du modèle (version du 14/10/2026), avec balises <b>/<i> ; mis en page en 3 colonnes par app.js (page 2).
+- fonts.js + fonts/ : police Carlito (SIL OFL 1.1, métriquement identique à la police du modèle officiel, licence dans fonts/OFL.txt), sous-ensemble latin, regular + bold + italique, embarquée dans l'écran (@font-face) et dans le PDF (TrueType). Régénérer : python3 build-fonts.py.
 - mini-pdf.js : mini générateur PDF vectoriel (sans dépendance). build-standalone.py : génère devis-toiture-standalone.html minifié.
 - devis-toiture-standalone.html : même appli en UN seul fichier (tout embarqué), hébergeable n'importe où.
 Hébergement Render (Static Site) : Build command `echo ok`, Publish directory `.`
@@ -21,4 +21,10 @@ Il retourne un code ≠ 0 au moindre échec.
     URL=http://localhost:8765/index.html node test-pdf.js      # depuis un serveur
     ENGINE=chromium CHROME=/usr/bin/google-chrome node test-pdf.js
 
-Version affichée en bas de l’appli : **v1.10** (2026-12-06 21:30).
+Version affichée en bas de l’appli : **v2.0** (2026-12-07 15:45, heure de Paris).
+
+## v2.0 : forme du modèle officiel
+Page 1 = même contenu que v1.10, avec la forme du modèle (bandeau crème arrondi + logo, palette orange, tableau à lignes pointillées, blocs arrondis, cadres de signature arrondis).
+Page 2 = CGV du modèle (articles 1 à 16), bon pour accord, « détacher ici », formulaire de rétractation, version du 14/10/2026.
+L'aperçu, l'impression et le PDF utilisent **le même dessin** (app.js `drawPage1`/`drawPage2` : MiniPDF pour le PDF, MiniSVG pour l'écran).
+Prix du faux plafond : constante `PRIX_FAUX_PLAFOND` (79 € TTC / m²) en haut de la liste `LINES` dans app.js.

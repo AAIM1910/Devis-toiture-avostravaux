@@ -1,4 +1,4 @@
-:root{--navy:#1f3b63;--orange:#e2691f;--bg:#f2f4f7;--line:#d9dee6}
+:root{--navy:#b8460f;--orange:#e8642c;--bg:#f2f4f7;--line:#d9dee6}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:#1b2430;font-size:16px}
@@ -59,7 +59,7 @@ input:focus{outline:2px solid var(--orange);border-color:var(--orange)}
 #sheetWrap{position:absolute;left:0;top:0;width:210mm;overflow:hidden;height:0;clip:rect(0 0 0 0);clip-path:inset(100%)}
 #sheetWrap.preview{position:fixed;left:0;top:0;right:0;bottom:0;width:auto;height:auto;overflow:hidden;clip:auto;clip-path:none;z-index:80;background:#4a5058;display:flex;flex-direction:column;padding:0}
 #sheetWrap .preview-bar{display:none}
-#sheetWrap.preview .preview-bar{display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#1f3b63;color:#fff;z-index:81}
+#sheetWrap.preview .preview-bar{display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#b8460f;color:#fff;z-index:81}
 .preview-bar-title{font-weight:700;font-size:16px;flex:1;min-width:0}
 .preview-bar-actions{display:flex;gap:8px;flex:none;align-items:center}
 #b-prev-print{display:block;width:auto;margin:0;padding:10px 14px;background:#fff;color:var(--navy);border:0;flex:none}
@@ -70,89 +70,10 @@ input:focus{outline:2px solid var(--orange);border-color:var(--orange)}
 #sheetWrap.preview .sheet{margin:0 0 14px;box-shadow:0 4px 24px #0008}
 body.preview-open{overflow:hidden;overscroll-behavior:none}
 
-.sheet{width:210mm;height:296mm;background:#fff;color:#111;padding:6mm 7mm 5mm;display:flex;flex-direction:column;gap:1.8mm;overflow:hidden;font-family:Arial,Helvetica,sans-serif;font-size:10pt;line-height:1.25}
-.s-head{display:flex;align-items:center;gap:4mm;border-bottom:0.6mm solid var(--orange);padding-bottom:2mm}
-.s-logo{height:19mm;width:auto}
-.s-company{font-size:7.5pt;line-height:1.3}
-.s-co-title{font-size:6pt;text-transform:uppercase;color:#555;letter-spacing:.02em}
-.s-company b{font-size:9pt;color:var(--navy)}
-.s-title{text-align:right;font-size:8.5pt;margin-left:auto}
-.s-devis{font-size:20pt;font-weight:700;color:var(--navy);line-height:1}
-.s-client{display:grid;grid-template-columns:1fr 1fr;gap:0.8mm 6mm;font-size:8.5pt;border:0.3mm solid #bbb;padding:1.2mm 3mm;border-radius:1mm}
-.s-client .s-wide{grid-column:1/-1}
-.s-client span{border-bottom:0.2mm dotted #999;display:inline-block;min-width:25mm}
-.s-table{width:100%;border-collapse:collapse;font-size:8.5pt}
-.s-table th{background:var(--navy);color:#fff;padding:0.8mm 2mm;text-align:right;font-weight:600}
-.s-table td{padding:0.7mm 2mm;border-bottom:0.2mm solid #ccc;text-align:right;font-variant-numeric:tabular-nums}
-.s-table .l{text-align:left}
-.s-payrow{display:flex;justify-content:space-between;align-items:stretch;gap:4mm;flex:none}
-.s-pay{border:0.4mm solid var(--navy);border-radius:1mm;padding:1mm 3mm;font-size:8.5pt;line-height:1.4;min-width:60mm}
-.s-pay-title{font-weight:700;color:var(--navy);font-size:9pt;margin-bottom:0.5mm}
-.cb{display:inline-block;width:3.4mm;height:3.4mm;border:0.35mm solid #111;vertical-align:-0.6mm;margin-right:1.5mm;position:relative;line-height:3.4mm;font-size:3.2mm;text-align:center;font-weight:700}
-.cb.on::after{content:"✕";position:absolute;left:0;right:0;top:-0.1mm}
-#s-mens{margin-left:3mm}
-#s-mens b{border-bottom:0.2mm dotted #666;padding:0 2mm}
-.s-total{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;background:#eef2f7;border-top:0.5mm solid var(--navy);padding:1mm 4mm;min-width:60mm}
-.s-total span{font-size:9pt;color:#333}
-.s-total strong{font-size:15pt;color:var(--navy);font-variant-numeric:tabular-nums}
-.s-recap{font-size:7.5pt;line-height:1.3}
-.s-recap span{color:#222}
-.s-cgv{flex:1 1 0;min-height:0;display:flex;flex-direction:column;border-top:0.3mm solid #999;padding-top:1mm}
-.s-cgv-title{font-weight:700;font-size:7.5pt;text-transform:uppercase;letter-spacing:.03em;color:var(--navy);margin-bottom:0.8mm}
-.s-cgv-body{flex:1 1 0;min-height:0;column-count:3;column-gap:5mm;column-fill:auto;overflow:hidden;text-align:justify;hyphens:auto;-webkit-hyphens:auto;font-size:5pt;line-height:1.12;color:#222}
-.s-cgv-body p{margin:0 0 .8mm}
-.s-cgv.empty .s-cgv-body{display:none}
-.s-signs{display:flex;gap:4mm;flex:none}
-.s-sign{flex:1 1 0;min-width:0;border:0.4mm solid var(--navy);border-radius:1mm;padding:1.2mm 3mm;height:25mm;display:flex;flex-direction:column}
-.s-sign-title{font-weight:700;font-size:8pt;color:var(--navy)}
-.s-sign-area{flex:1;min-height:0;position:relative;overflow:hidden}
-.s-sign-area .s-sigimg{position:absolute;right:0;top:0;width:100%;height:100%;object-fit:contain}
-.s-sign-area .s-sigimg:not([src]),.s-sign-area .s-sigimg[src=""]{visibility:hidden}
-.s-sign-area.agent .s-stamp{position:absolute;left:50%;top:50%;height:13.5mm;width:auto;transform:translate(-50%,-50%)}
-.s-sign-date{font-size:8.5pt;border-top:0.2mm dotted #888;padding-top:0.6mm}
-.s-bordereau{flex:none;font-size:5.6pt;line-height:1.2}
-.s-cut{border-top:0.35mm dashed #444;position:relative;height:2.2mm;margin-top:0.5mm}
-.s-cut span{position:absolute;left:4mm;top:-1.6mm;background:#fff;padding:0 1.5mm;font-size:6pt;font-weight:700;color:#333}
-.s-bord-body{border:0.25mm solid #888;padding:0.8mm 2mm;text-align:justify}
-.s-bord-body p{margin:0 0 0.4mm}
-.s-bord-body .blank{display:inline-block;width:22mm;border-bottom:0.2mm solid #555;height:2.4mm;vertical-align:baseline}
 
 /* ===== Mise en page 2 pages : page 1 = devis, page 2 = CGV + bordereau ===== */
 #sheetWrap .sheet{margin:0 auto}
 #sheetWrap.preview .sheet{margin:0 0 14px}
-.sheet{padding:9mm 11mm 8mm;gap:3.2mm}
-.s-logo{height:24mm}
-.s-company{font-size:9pt}
-.s-devis{font-size:26pt}
-.s-title{font-size:10pt}
-.s-client{font-size:10.5pt;padding:2.5mm 4mm;gap:1.5mm 8mm}
-.s-table{font-size:10.5pt}
-.s-table th{padding:2mm 2.5mm}
-.s-table td{padding:2.6mm 2.5mm}
-.s-recap{font-size:9.5pt;line-height:1.45;margin-top:1mm}
-.s-pay{font-size:10.5pt;line-height:1.7;padding:2mm 4mm;min-width:70mm}
-.s-pay-title{font-size:10.5pt}
-.cb{width:4.2mm;height:4.2mm;font-size:4mm;vertical-align:-0.8mm}
-.s-total{padding:2mm 5mm;min-width:70mm}
-.s-total span{font-size:11pt}
-.s-total strong{font-size:22pt}
-.s-signs{margin-top:auto}
-.s-sign{height:50mm;padding:2mm 4mm}
-.s-sign-title{font-size:9.5pt}
-.s-sign-date{font-size:10pt;padding-top:1.5mm;margin-top:2mm}
-.s-sign-area.agent .s-stamp{height:26mm}
-.sheet2{gap:3mm}
-.s2-head{display:flex;align-items:center;gap:5mm;border-bottom:0.6mm solid var(--orange);padding-bottom:2mm}
-.s2-logo{height:14mm;width:auto}
-.s2-title{font-size:15pt;font-weight:700;color:var(--navy);flex:1}
-.s2-ref{font-size:9pt;text-align:right}
-.s-cgv{border-top:0;padding-top:0}
-.s-cgv-body{text-align:justify}
-.s-bordereau{font-size:7.2pt;line-height:1.35}
-.s-bord-body{padding:2mm 3mm}
-.s-bord-body p{margin:0 0 1.6mm}
-.s-bord-body .blank{width:32mm;height:3.4mm}
-.s-cut span{font-size:7.5pt}
 
 @page{size:A4 portrait;margin:0}
 @media print{
@@ -166,12 +87,8 @@ body.preview-open{overflow:hidden;overscroll-behavior:none}
 }
 
 .mens-amount{margin:10px 0 0;font-weight:700;color:var(--navy);font-size:17px}
-.s-mens-amt{font-weight:700;color:var(--navy)}
-.s-conseil{font-weight:600}
 
-.s-client .s-conseil{border-bottom:0;font-weight:400}
 
-.blank-line{display:inline-block;width:22mm;border-bottom:0.25mm solid var(--navy);height:3mm;vertical-align:baseline}
 
 .mail-banner{position:fixed;left:8px;right:8px;top:8px;z-index:120;background:#fff3cd;border:2px solid #e0a800;color:#4a3a00;border-radius:10px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:600;box-shadow:0 4px 16px #0004}
 .mail-banner button{border:0;background:none;font-size:20px;cursor:pointer;color:#4a3a00}
@@ -185,7 +102,6 @@ body.preview-open{overflow:hidden;overscroll-behavior:none}
 input,label,.sigbox{scroll-margin-bottom:110px;scroll-margin-top:20px}
 
 .cheque-mod{margin:0 0 10px 28px;font-size:13px;color:#5b6675;font-weight:500}
-.s-cheque-mod{font-size:7.5pt;color:#333;padding-left:6.2mm;line-height:1.2;margin:0 0 0.8mm}
 
 .nojs-warning{background:#fff3cd;border:2px solid #e0a800;color:#4a3a00;border-radius:10px;padding:12px 14px;margin:8px;font-weight:600;font-size:15px}
 .app-version{text-align:center;margin:14px 0 0}
@@ -194,87 +110,17 @@ input,label,.sigbox{scroll-margin-bottom:110px;scroll-margin-top:20px}
 .recap .inclus{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:#e8eef6;color:var(--navy);font-size:12px;font-weight:700;letter-spacing:.02em}
 
 /* ===== v1.9 : page 1 « Devis chiffré » (lots, TVA, total TTC) ===== */
-.sheet{--navy:#3a2a22}
-.sheet .s-devis{font-size:26pt}
-.s-dtitle{margin-top:1mm}
-.s-dt1{font-size:15pt;font-weight:700;color:var(--navy);line-height:1.15}
-.s-dt2{font-size:8.5pt;color:#777;margin-top:0.8mm}
-.s-lots{table-layout:fixed;width:100%;font-size:10pt}
-.s-lots th{background:#3a2a22;color:#fff;font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.12em;padding:2.4mm 2.5mm;text-align:right}
-.s-lots th.l{text-align:left}
-.s-lots th.c-lot,.s-lots td.c-lot{width:12mm;text-align:left;padding-left:3mm}
-.s-lots th:nth-child(3){width:22mm}.s-lots th:nth-child(4){width:26mm}.s-lots th:nth-child(5){width:28mm}
-.s-lots td{padding:1.9mm 2.5mm;border-bottom:0.25mm solid #e0e0e0;vertical-align:middle;text-align:right;font-size:10pt}
-.s-lots td.l{text-align:left}
-.s-lots td.c-lot{color:#e2691f;font-weight:700;font-size:11pt}
-.s-lots .dn{font-weight:700;color:#111;font-size:9.5pt;line-height:1.2}
-.s-lots .dd{color:#777;font-size:7.5pt;line-height:1.25;margin-top:0.5mm}
-.s-lots .incl{color:#e2691f;font-weight:700}
-.s-bottom{display:flex;justify-content:space-between;align-items:flex-start;gap:4mm;flex:none;margin-top:1mm}
-.s-bl{display:flex;flex-direction:column;gap:2mm}
-.s-ht{width:74mm;font-size:10pt;line-height:1.5}
-.s-ht div{display:flex;justify-content:space-between}
-.s-ht span{color:#666}
-.s-ht b{font-weight:600;font-variant-numeric:tabular-nums}
-.s-bl .s-pay{min-width:74mm;font-size:10pt;line-height:1.5;padding:1.6mm 4mm}
-.s-br{width:84mm;display:flex;flex-direction:column;gap:2mm}
-.s-br .s-total{background:#3a2a22;border-radius:2.5mm;border-top:0.9mm solid #e2691f;color:#fff;min-width:0;padding:3mm 6mm;align-items:flex-end}
-.s-br .s-total span{color:#fff;font-size:8.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.14em}
-.s-br .s-total strong{color:#fff;font-size:24pt;line-height:1.15}
-.s-note{font-size:7pt;color:#888;line-height:1.3}
-.s-sign{height:44mm}
-.s-sign-area.agent .s-stamp{height:24mm}
-@media print{.s-lots th,.s-br .s-total{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .check[hidden]{display:none}
 
 /* ===== v1.10 : police Inter (OFL, embarquée), page 1 qui occupe toute la hauteur A4, Ambassadeur, chèques ===== */
 body,button,input,textarea,select{font-family:"InterDevis",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-.sheet{font-family:"InterDevis",Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
-#sheet{gap:0;--rp:1.4mm;--sh:40mm;--g1:4.5mm;--g2:5mm;--g3:2.5mm;--g4:5mm;--g5:5mm}
-#sheet .s-head{height:27.5mm;box-sizing:border-box;padding-bottom:0;flex:none}
-#sheet .s-client{margin-top:var(--g1);height:23mm;box-sizing:border-box;align-content:space-evenly;padding:0 4mm;flex:none}
-#sheet .s-dtitle{margin-top:var(--g2);height:11.5mm;box-sizing:border-box;flex:none}
-#sheet .s-lots{margin-top:var(--g3);flex:none}
-#sheet .s-lots th{height:9mm;padding-top:0;padding-bottom:0}
-#sheet .s-lots th.c-lot,#sheet .s-lots td.c-lot{width:11mm}
-#sheet .s-lots th:nth-child(3){width:20mm}
-#sheet .s-lots th:nth-child(4){width:29mm}
-#sheet .s-lots th:nth-child(5){width:26mm}
-#sheet .s-lots td,#sheet .s-lots th{white-space:nowrap}
-#sheet .s-lots td.l{white-space:normal}
-#sheet .s-sign-area.agent .s-stamp{height:min(26mm,calc(var(--sh) - 18.5mm))}
-#sheet .s-lots td{padding-top:var(--rp);padding-bottom:var(--rp)}
-#sheet .s-lots .dn{font-size:9.5pt;line-height:4.1mm}
-#sheet .s-lots .dd{font-size:7.2pt;line-height:3mm;margin-top:0}
-#sheet .s-bottom{margin-top:var(--g4);gap:4mm}
-#sheet .s-bl{gap:0}
-#sheet .s-ht{height:12mm;box-sizing:border-box;padding:0 2mm;line-height:5.2mm}
-#sheet .s-bl .s-pay{height:37mm;box-sizing:border-box;padding:1.5mm 4mm;line-height:1.4;display:flex;flex-direction:column;justify-content:space-between}
-#sheet .s-pay .s-cheque-mod{margin:0;font-size:7.5pt;line-height:1.1}
-#sheet .s-cheque-det{font-size:8.5pt;padding-left:6.2mm;line-height:1.2;white-space:nowrap}
-#sheet .s-cheque-det b{color:var(--navy)}
-#sheet .s-cheque-det .blank-line{width:15mm;height:2.6mm}
-#sheet .s-cheque-det .blank-line.short{width:7mm}
-#sheet .s-br{gap:0}
-#sheet .s-amb{display:flex;align-items:center;gap:2mm;background:#fbf3ec;border-radius:1.5mm;padding:0 2.2mm;height:7.8mm;box-sizing:border-box;font-size:7.6pt;color:var(--navy);white-space:nowrap;margin-bottom:2.8mm}
-#sheet .s-amb .cb{margin:0;vertical-align:0;flex:none}
-#sheet .s-remise{font-size:9.5pt;padding-left:2mm;margin-bottom:1.2mm}
-#sheet .s-remise div{display:flex;justify-content:space-between;line-height:5mm}
-#sheet .s-remise span{color:#666}
-#sheet .s-remise b{font-weight:600;font-variant-numeric:tabular-nums}
-#sheet .s-remise b.rem{color:#e2691f;font-weight:700}
-#sheet .s-br .s-total{height:28mm;box-sizing:border-box;justify-content:center}
-#sheet .s-note{margin-top:1.8mm}
-#sheet .s-signs{margin-top:var(--g5)}
-#sheet .s-sign{height:var(--sh);box-sizing:border-box}
-.cb.on::after{content:none}
-.cb.on{background:linear-gradient(to top right,transparent calc(50% - .3mm),#111 calc(50% - .3mm),#111 calc(50% + .3mm),transparent calc(50% + .3mm)),linear-gradient(to bottom right,transparent calc(50% - .3mm),#111 calc(50% - .3mm),#111 calc(50% + .3mm),transparent calc(50% + .3mm));-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .amb-check{margin:0 0 4px;padding:10px 12px;background:#fbf3ec;border-radius:10px;font-size:15px;color:var(--navy);align-items:flex-start}
 .amb-check input{margin-top:2px;flex:none}
 .amb-note{margin:0 0 8px;color:#e2691f;font-weight:700;font-size:14px;min-height:0}
 .amb-note:empty{display:none}
 #cheque-wrap{margin:0 0 8px 0}
-.s2-head{display:grid;grid-template-columns:auto 1fr;column-gap:5mm;align-items:center}
-.s2-logo{grid-row:1/3}
-.s2-title{flex:none}
-.s2-ref{text-align:left;font-size:8.5pt;color:#5a5a5a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== v2.0 : feuilles A4 = dessin SVG identique au PDF (forme du modèle officiel, police Carlito OFL embarquée) ===== */
+.sheet{width:210mm;height:296mm;background:#fff;overflow:hidden;line-height:0;padding:0}
+.sheet svg{display:block;width:100%;height:100%}
+#sheetWrap.preview .sheet{margin:0 0 14px;box-shadow:0 4px 24px #0008}
