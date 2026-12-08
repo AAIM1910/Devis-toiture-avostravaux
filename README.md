@@ -21,10 +21,15 @@ Il retourne un code ≠ 0 au moindre échec.
     URL=http://localhost:8765/index.html node test-pdf.js      # depuis un serveur
     ENGINE=chromium CHROME=/usr/bin/google-chrome node test-pdf.js
 
-Version affichée en bas de l’appli : **v2.0** (2026-12-07 15:45, heure de Paris).
+Version affichée en bas de l’appli : **v2.1** (2026-12-08 11:35, heure de la Martinique).
 
 ## v2.0 : forme du modèle officiel
 Page 1 = même contenu que v1.10, avec la forme du modèle (bandeau crème arrondi + logo, palette orange, tableau à lignes pointillées, blocs arrondis, cadres de signature arrondis).
 Page 2 = CGV du modèle (articles 1 à 16), bon pour accord, « détacher ici », formulaire de rétractation, version du 14/10/2026.
 L'aperçu, l'impression et le PDF utilisent **le même dessin** (app.js `drawPage1`/`drawPage2` : MiniPDF pour le PDF, MiniSVG pour l'écran).
 Prix du faux plafond : constante `PRIX_FAUX_PLAFOND` (79 € TTC / m²) en haut de la liste `LINES` dans app.js.
+
+## v2.1
+- Nouvelles lignes « Installation de planche de rives » et « Installation de pannes » (ML, 59 € TTC / ML), constantes `PRIX_PLANCHE_RIVES` et `PRIX_PANNES` dans app.js ; affichées seulement si une quantité > 0 est saisie ; placées avant « Réunion de fin de chantier ».
+- Option « Remise » (case à cocher dans le formulaire, sous les totaux) : % ou € (sélecteur), appliquée au TTC après l'Ambassadeur. Le devis montre « Total avant remise », « Remise », « Total après remise » ; le cadre TOTAL TTC montre le total remisé.
+- Signature du client : pavé tactile existant (pointer events, haute définition) ; l'image est intégrée au PDF de façon synchrone.
