@@ -284,7 +284,7 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
     await setup({ ...base("20") }); P = await makePdf("fp20");
     ok(L + "faux plafond 20 m² : ligne « Faux plafond », « Fourniture et pose de faux plafond », « 20 m² », « 79,00 € / m² »", /Faux plafond/.test(P.p1) && /Fourniture et pose de faux plafond/.test(P.p1) && /20 m²/.test(P.p1) && /79,00 € \/ m²/.test(P.p1));
     ok(L + "faux plafond 20 m² = 1 580,00 € (20 × 79)", /20 m²\s+79,00 € \/ m²\s+1 580,00 €/.test(P.p1), (P.p1.match(/20 m²[^\n]*/) || [""])[0]);
-    { const i1 = P.p1.indexOf("Gouttière aluminium"), i2 = P.p1.indexOf("Faux plafond"), i3 = P.p1.indexOf("Réunion de fin de chantier");
+    { const i1 = P.p1.indexOf("gouttière aluminium"), i2 = P.p1.indexOf("Faux plafond"), i3 = P.p1.indexOf("Réunion de fin de chantier");
       ok(L + "faux plafond : après Gouttière aluminium, avant Réunion de fin de chantier", i1 > 0 && i1 < i2 && i2 < i3, [i1, i2, i3].join()); }
     ok(L + "faux plafond : numérotation 08 = faux plafond, 09 = Réunion", /Faux plafond\s+08\s+Fourniture et pose de faux plafond/.test(P.p1) && /Réunion de fin de chantier\s+09\s+Point final/.test(P.p1) && P.info.lots === 9, "lots=" + P.info.lots);
     { const exp = 650 + 25 * 100 + 12.5 * 50 + 40 * 159 + 18 * 20 + 30 * 79 + 1580, ec = Math.round(exp * 100), hc = Math.round(ec / 1.021);
@@ -294,7 +294,7 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
     await page.evaluate(() => document.getElementById("b-preview").click()); await page.waitForTimeout(350);
     const pt = await page.evaluate(() => document.getElementById("sheet").textContent.replace(/[\u00a0\u202f]/g, " "));
     await page.evaluate(() => document.getElementById("b-closeprev").click());
-    ok(L + "faux plafond : aperçu = « Faux plafond », « 12,5 m² », « 987,50 € » après Gouttière et avant Réunion", /Faux plafond/.test(pt) && pt.includes("987,50 €") && pt.indexOf("Gouttière aluminium") < pt.indexOf("Faux plafond") && pt.indexOf("Faux plafond") < pt.indexOf("Réunion de fin de chantier"));
+    ok(L + "faux plafond : aperçu = « Faux plafond », « 12,5 m² », « 987,50 € » après Gouttière et avant Réunion", /Faux plafond/.test(pt) && pt.includes("987,50 €") && pt.indexOf("gouttière aluminium") < pt.indexOf("Faux plafond") && pt.indexOf("Faux plafond") < pt.indexOf("Réunion de fin de chantier"));
     // --- 3) 10 lots + toutes les options : page 1 ne déborde pas
     for (const c of [{ n: "10 lots", chauffe: 1 }, { n: "10 lots + toutes les options", chauffe: 1, amb: 1, cheque: 1, chequeNb: "3", chequeAmt: "1 500", credit: 1, mens: "12", mensAmt: "1 150,50" }]) {
       await setup({ ...base("20"), ...c }); P = await makePdf("ten");
@@ -323,7 +323,7 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
     page.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
     await page.goto(url);
     await page.waitForFunction(() => window.__devis && window.__devis.fonts());
-    const KEYS = ["charpente", "panne", "tole", "chauve", "gouttiere", "fauxplafond", "plancherives", "pannes"];
+    const KEYS = ["charpente", "panne", "tole", "chauve", "plancherives", "gouttiere", "fauxplafond"];
     async function setup(o) {
       await page.evaluate((o) => {
         const s = (i, v) => { const e = document.getElementById(i); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
@@ -348,24 +348,26 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
     const S9 = 1321500; // centimes
     const money = (c) => fr(c / 100);
     const exp = (subC, amb, discC) => { const rem = amb ? Math.round(subC * 0.05) : 0, before = subC - rem, ttc = before - (discC || 0), ht = Math.round(ttc / 1.021); return { sub: money(subC), ambRem: money(rem), before: money(before), disc: money(discC || 0), ttc: money(ttc), ht: money(ht), tva: money(ttc - ht) }; };
-    // ---- 1) planche de rives et pannes
-    for (const id of ["plancherives", "pannes"]) ok(L + id + " : champ quantité en inputmode decimal, type texte", await page.evaluate((id) => { const e = document.getElementById("q-" + id); return !!e && e.getAttribute("inputmode") === "decimal" && e.type === "text"; }, id));
+    // ---- 1) planche de rives (v2.2 : « Fourniture et installation de planche de rives », juste avant la gouttière) ; « Installation de pannes » supprimée
+    ok(L + "plancherives : champ quantité en inputmode decimal, type texte", await page.evaluate(() => { const e = document.getElementById("q-plancherives"); return !!e && e.getAttribute("inputmode") === "decimal" && e.type === "text"; }));
+    ok(L + "« Installation de pannes » supprimée : aucun champ « q-pannes » dans le formulaire", await page.evaluate(() => !document.getElementById("q-pannes")));
     await setup({ qv: nine, chauffe: 1 }); let P = await makePdf("none");
-    ok(L + "sans quantité : « Installation de planche de rives » et « Installation de pannes » absentes du PDF et de l'aperçu", !/planche de rives/.test(P.p1) && !/Installation de pannes/.test(P.p1) && !/planche de rives|Installation de pannes/.test(await svgTxt()) && P.info.lots === 9, "lots=" + P.info.lots);
+    ok(L + "sans quantité : « planche de rives » absente du PDF et de l'aperçu ; « Installation de pannes » absente partout", !/planche de rives/.test(P.p1) && !/Installation de pannes/.test(P.p1) && !/planche de rives|Installation de pannes/.test(await svgTxt()) && P.info.lots === 9, "lots=" + P.info.lots);
     ok(L + "sans quantité : totaux inchangés (TTC " + money(S9) + ")", P.p1.includes(money(S9)));
+    ok(L + "gouttière : libellé « Fourniture et installation de gouttière aluminium »", /Fourniture et installation de gouttière aluminium/.test(P.p1));
+    ok(L + "« Changement de panne » conservé", /Changement de panne/.test(P.p1));
     await setup({ qv: { ...nine, plancherives: "12,5" }, chauffe: 1 }); P = await makePdf("rives");
-    ok(L + "planche de rives 12,5 ML = 737,50 € (12,5 × 59)", /12,5 ML\s+59,00 € \/ ML\s+737,50 €/.test(P.p1) && /Installation de planche de rives/.test(P.p1), (P.p1.match(/12,5 ML[^\n]*59,00[^\n]*/g) || []).join(" | "));
-    { const i1 = P.p1.indexOf("Faux plafond"), i2 = P.p1.indexOf("Installation de planche de rives"), i3 = P.p1.indexOf("Réunion de fin de chantier");
-      ok(L + "planche de rives : avant Réunion de fin de chantier (et pas de faux plafond sans quantité)", i2 > 0 && i2 < i3 && i1 < 0, [i1, i2, i3].join()); }
+    ok(L + "planche de rives 12,5 ML = 737,50 € (12,5 × 59)", /12,5 ML\s+59,00 € \/ ML\s+737,50 €/.test(P.p1) && /Fourniture et installation de planche de rives/.test(P.p1), (P.p1.match(/12,5 ML[^\n]*59,00[^\n]*/g) || []).join(" | "));
+    ok(L + "planche de rives : description grise « Fourniture et pose de planche de rives, juste au-dessus des gouttières »", /Fourniture et pose de planche de rives, juste au-dessus des gouttières/.test(P.p1));
+    { const i1 = P.p1.indexOf("Fourniture et installation de planche de rives"), i2 = P.p1.indexOf("Fourniture et installation de gouttière aluminium"), i3 = P.p1.indexOf("Réunion de fin de chantier");
+      ok(L + "planche de rives : juste avant la gouttière aluminium, Réunion en dernier", i1 > 0 && i1 < i2 && i2 < i3, [i1, i2, i3].join()); }
     { const e = exp(S9 + 73750, 0); ok(L + "planche de rives : total TTC " + e.ttc + ", HT " + e.ht + ", TVA " + e.tva, [e.ttc, e.ht, e.tva].every((k) => P.p1.includes(k))); }
-    ok(L + "planche de rives : numérotation continue, 09 = planche de rives, 10 = Réunion", /Installation de planche de rives[\s\S]{0,40}?09/.test(P.p1) && P.info.lots === 10, "lots=" + P.info.lots);
-    await setup({ qv: { ...nine, pannes: "12,5" }, chauffe: 1 }); P = await makePdf("pannes");
-    ok(L + "pannes 12,5 ML = 737,50 € (12,5 × 59)", /12,5 ML\s+59,00 € \/ ML\s+737,50 €/.test(P.p1) && /Installation de pannes/.test(P.p1) && !/planche de rives/.test(P.p1));
-    { const e = exp(S9 + 73750, 0); ok(L + "pannes : total TTC " + e.ttc + ", HT " + e.ht + ", TVA " + e.tva, [e.ttc, e.ht, e.tva].every((k) => P.p1.includes(k))); }
-    await setup({ qv: { ...nine, fauxplafond: "20", plancherives: "12,5", pannes: "8" }, chauffe: 1 }); P = await makePdf("trois");
-    { const i1 = P.p1.indexOf("Gouttière aluminium"), i2 = P.p1.indexOf("Faux plafond"), i3 = P.p1.indexOf("Installation de planche de rives"), i4 = P.p1.indexOf("Installation de pannes"), i5 = P.p1.indexOf("Réunion de fin de chantier");
-      ok(L + "ordre : Gouttière < Faux plafond < Planche de rives < Pannes < Réunion", i1 > 0 && i1 < i2 && i2 < i3 && i3 < i4 && i4 < i5, [i1, i2, i3, i4, i5].join()); }
-    ok(L + "12 lots numérotés 01 à 12", P.info.lots === 12 && /\b12\b/.test(P.p1), "lots=" + P.info.lots);
+    ok(L + "planche de rives : 10 lots, numérotation continue", P.info.lots === 10, "lots=" + P.info.lots);
+    ok(L + "formulaire : le champ « planche de rives » est juste avant celui de la gouttière", await page.evaluate(() => { const a = document.getElementById("q-plancherives"), b = document.getElementById("q-gouttiere"); const la = a.closest(".line"), lb = b.closest(".line"); return la.nextElementSibling === lb; }));
+    await setup({ qv: { ...nine, fauxplafond: "20", plancherives: "12,5" }, chauffe: 1 }); P = await makePdf("trois");
+    { const i1 = P.p1.indexOf("Fourniture et installation de planche de rives"), i2 = P.p1.indexOf("Fourniture et installation de gouttière aluminium"), i3 = P.p1.indexOf("Faux plafond"), i4 = P.p1.indexOf("Réunion de fin de chantier");
+      ok(L + "ordre : Planche de rives < Gouttière < Faux plafond < Réunion", i1 > 0 && i1 < i2 && i2 < i3 && i3 < i4, [i1, i2, i3, i4].join()); }
+    ok(L + "11 lots (toutes les lignes)", P.info.lots === 11, "lots=" + P.info.lots);
     ok(L + "virgule acceptée : « 12,5 » et « 12.5 » donnent la même quantité", await page.evaluate(() => window.__devis.parse("12,5") === 12.5 && window.__devis.parse("12.5") === 12.5));
     // ---- 2) remise
     const remShown = (t) => /Total avant remise/.test(t) && /Total après remise/.test(t);
@@ -423,15 +425,15 @@ const pageCount = (raw) => (raw.toString("latin1").match(/\/Type \/Page /g) || [
     P = await makePdf("reload");
     ok(L + "signature restaurée après rechargement : toujours dans le PDF (3 images)", P.nimg === 3, "images=" + P.nimg);
     await page.evaluate(() => document.getElementById("clear-client").click());
-    // ---- 4) pire cas : toutes les lignes + faux plafond + planche de rives + pannes + toutes les options + remise + signature
+    // ---- 4) pire cas : toutes les lignes + faux plafond + planche de rives + toutes les options + remise + signature
     await page.evaluate(() => document.getElementById("sig-client").scrollIntoView());
     const cb2 = await (await page.$("#sig-client")).boundingBox();
     await page.mouse.move(cb2.x + 30, cb2.y + cb2.height * 0.6); await page.mouse.down();
     for (let i = 0; i < 30; i++) await page.mouse.move(cb2.x + 30 + i * 7, cb2.y + cb2.height * (0.5 + 0.3 * Math.sin(i / 3)));
     await page.mouse.up(); await page.waitForTimeout(200);
-    await setup({ qv: { ...nine, fauxplafond: "20", plancherives: "12,5", pannes: "8" }, chauffe: 1, amb: 1, cheque: 1, chequeNb: "3", chequeAmt: "1 500", credit: 1, mens: "12", mensAmt: "1 150,50", rem: 1, remType: "pct", remVal: "10" });
+    await setup({ qv: { ...nine, fauxplafond: "20", plancherives: "12,5" }, chauffe: 1, amb: 1, cheque: 1, chequeNb: "3", chequeAmt: "1 500", credit: 1, mens: "12", mensAmt: "1 150,50", rem: 1, remType: "pct", remVal: "10" });
     P = await makePdf("max");
-    ok(L + "pire cas : 12 lots, PDF de 2 pages", P.info.lots === 12 && pageCount(P.raw) === 2, "lots=" + P.info.lots + " pages=" + pageCount(P.raw));
+    ok(L + "pire cas : 11 lots, PDF de 2 pages", P.info.lots === 11 && pageCount(P.raw) === 2, "lots=" + P.info.lots + " pages=" + pageCount(P.raw));
     ok(L + "pire cas : page 1 sans débordement (bas des signatures ≤ 289 mm, tableau → blocs → signatures)", P.info.sigBottom <= 289.05 && P.info.tableBottom < P.info.sigTop, JSON.stringify({ b: P.info.sigBottom, t: P.info.tableBottom, s: P.info.sigTop }));
     ok(L + "pire cas : signature présente (3 images) et remise affichée", P.nimg === 3 && remShown(P.p1), "images=" + P.nimg);
     ok(L + "pire cas : taille du PDF < 400 Ko", P.raw.length < 400 * 1024, P.raw.length + " octets");

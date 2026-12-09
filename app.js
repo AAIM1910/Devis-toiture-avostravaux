@@ -17,7 +17,6 @@
   var VALID_DAYS = 14;  // validité de l'offre
   var PRIX_FAUX_PLAFOND = 79; // € TTC le m² (faux plafond) : valeur à modifier ici
   var PRIX_PLANCHE_RIVES = 59; // € TTC le ML (installation de planche de rives) : valeur à modifier ici
-  var PRIX_PANNES = 59; // € TTC le ML (installation de pannes) : valeur à modifier ici
   var LINES = [
     { id: "chantier", label: "Forfait mise en place de chantier", type: "fixe", pu: 650, desc: "Installation et sécurisation du chantier, protection des abords" },
     { id: "chauffe", label: "Forfait dépose-repose chauffe-eau solaire", type: "toggle", pu: 350, desc: "Dépose avant travaux, puis repose et raccordement en fin de chantier" },
@@ -25,10 +24,9 @@
     { id: "panne", label: "Changement de panne", type: "qty", unit: "ML", pu: 50, desc: "Dépose de la panne existante, fourniture et pose d’une panne neuve" },
     { id: "tole", label: "Fourniture et mise en place de tôle 75/100 ondulée", type: "qty", unit: "m²", pu: 159, desc: "Tôles ondulées 75/100 fournies et posées, visserie et finitions de rive" },
     { id: "chauve", label: "Protection anti-chauve-souris", type: "qty", unit: "ML", pu: 20, desc: "Fourniture et pose d’une protection contre l’intrusion des chauves-souris" },
-    { id: "gouttiere", label: "Gouttière aluminium", type: "qty", unit: "ML", pu: 79, desc: "Fourniture et pose de gouttière aluminium, fixée en rive de toiture" },
-    { id: "fauxplafond", label: "Faux plafond", type: "qty", unit: "m²", pu: PRIX_FAUX_PLAFOND, desc: "Fourniture et pose de faux plafond" },
-    { id: "plancherives", label: "Installation de planche de rives", type: "qty", unit: "ML", pu: PRIX_PLANCHE_RIVES, desc: "Installation de planche de rives" },
-    { id: "pannes", label: "Installation de pannes", type: "qty", unit: "ML", pu: PRIX_PANNES, desc: "Installation de pannes" }
+    { id: "plancherives", label: "Fourniture et installation de planche de rives", type: "qty", unit: "ML", pu: PRIX_PLANCHE_RIVES, desc: "Fourniture et pose de planche de rives, juste au-dessus des gouttières" },
+    { id: "gouttiere", label: "Fourniture et installation de gouttière aluminium", type: "qty", unit: "ML", pu: 79, desc: "Fourniture et pose de gouttière aluminium, fixée en rive de toiture" },
+    { id: "fauxplafond", label: "Faux plafond", type: "qty", unit: "m²", pu: PRIX_FAUX_PLAFOND, desc: "Fourniture et pose de faux plafond" }
   ];
   var LOT_FIRST = { label: "Pré-visite technique", desc: "Visite sur site avant travaux : relevé des mesures et état de la toiture" };
   var LOT_LAST = { label: "Réunion de fin de chantier", desc: "Point final avec le client : contrôle des travaux et remise du chantier" };
@@ -66,7 +64,7 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved) Object.assign(state, saved); } catch (e) {}
   var save = function () { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
-  var BUILD = "2026-12-08 11:35 · v2.1";
+  var BUILD = "2026-12-09 07:20 · v2.2";
   function formIsEmpty() {
     syncFromForm();
     var anyQty = LINES.some(function (l) { return l.type === "qty" && parse(state.qty[l.id]) > 0; });
